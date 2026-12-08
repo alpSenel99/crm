@@ -64,6 +64,30 @@ $login = Invoke-RestMethod -Method Post -Uri http://localhost:8000/api/v1/auth/l
 Invoke-RestMethod -Uri http://localhost:8000/api/v1/auth/me -Headers @{ Authorization = "Bearer $($login.access_token)" }
 ```
 
+### WhatsApp simülatörü (mock modu, Faz 2)
+
+`WHATSAPP_MOCK_MODE=true` iken Meta'ya hiçbir istek gitmez. Gönderimler sahte `wamid.MOCK.…` kimliği alır,
+`9999` ile biten numaralara gönderim 131026 hatasıyla başarısız sayılır. Simülatör, imzalı Meta webhook
+gövdelerini gerçek webhook ucuna gönderir; yani üretimdeki kod yolu birebir çalışır.
+
+```powershell
+$h = @{ Authorization = "Bearer $($login.access_token)" }
+```
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/api/v1/simulator/inbound -Headers $h -ContentType "application/json" -Body '{"phone":"05321112233","text":"Merhaba"}'
+```
+
+Teslim durumları için `POST /api/v1/simulator/status` (`{"wamid": "...", "lifecycle": true}`) gönderilir.
+Tüm uçlar: http://localhost:8000/docs
+
+### Gerçek Meta hesabına geçiş
+
+`.env` içinde `WHATSAPP_MOCK_MODE=false` yapın ve şu değerleri doldurun: `WHATSAPP_PHONE_NUMBER_ID`,
+`WHATSAPP_BUSINESS_ACCOUNT_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`
+ve (örnek medya yüklemesi için) `WHATSAPP_APP_ID`. Webhook adresi Meta panelinde
+`https://<alan-adı>/api/v1/webhooks/whatsapp` olarak tanımlanır. `WHATSAPP_APP_SECRET` boşsa webhook 503 döner.
+
 ## Proje yapısı
 
 ```
@@ -73,8 +97,10 @@ backend/
     db/         SQLAlchemy taban sınıfları ve oturum
     models/     24 tablo (bölge, kullanıcı, üye, şablon, kampanya, gelen kutusu, karar ağacı, denetim)
     rbac/       rol→izin matrisi ve bölge kapsamı (scope_query)
-    services/   audit, auth, kullanıcı kuralları
-    api/v1/     auth, users, regions, audit-logs
+    services/   audit, auth, kullanıcılar, üyeler, segmentler, içe/dışa aktarma, mesajlaşma, webhook, medya
+    whatsapp/   Meta Cloud API v23.0 istemcisi + mock, payload üreticileri, şablon kuralları, imza
+    api/v1/     auth, users, regions, audit-logs, members, segments, import-jobs, templates, media,
+                messages, webhooks, simulator
     seed/       81 il / 973 ilçe, 9 şablon, 3 karar ağacı, demo veriler
     workers/    Celery (Faz 3'te kampanya görevleri)
   alembic/      migration'lar
@@ -84,6 +110,6 @@ frontend/       Faz 4 (Next.js)
 
 ## Yol haritası
 
-- **Faz 2:** Meta Cloud API istemcisi, mock/simülatör modu, imza doğrulamalı webhook, Üye CRM + CSV içe aktarma
+- **Faz 2 (tamam):** Meta Cloud API istemcisi, mock/simülatör modu, imza doğrulamalı webhook, Üye CRM + CSV/Excel içe/dışa aktarma
 - **Faz 3:** Celery kampanya kuyruğu (KVKK opt-in kapısı), karar ağacı motoru, ortak gelen kutusu API'leri
 - **Faz 4:** Next.js yönetim paneli

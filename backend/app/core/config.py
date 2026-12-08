@@ -37,13 +37,33 @@ class Settings(BaseSettings):
     whatsapp_access_token: str | None = None
     whatsapp_app_secret: str | None = None
     whatsapp_verify_token: str | None = None
+    whatsapp_app_id: str | None = None  # şablon header örneği için resumable upload
+    whatsapp_graph_base_url: str = "https://graph.facebook.com"
+    whatsapp_http_timeout_sec: float = 15.0
+    whatsapp_max_retries: int = 3
+    # Mock modda bu son eke sahip numaralara gönderim "başarısız" simüle edilir (hata akışı testi için)
+    whatsapp_mock_fail_suffix: str = "9999"
     campaign_default_rate_per_sec: int = 20
+
+    media_root: str = "media"
+    import_max_bytes: int = 10 * 1024 * 1024
+    import_max_rows: int = 50_000
 
     seed_admin_email: str = "admin@example.org"
     seed_admin_password: str | None = None
     seed_demo_data: bool = True
 
-    @field_validator("field_encryption_key", "seed_admin_password", mode="before")
+    @field_validator(
+        "field_encryption_key",
+        "seed_admin_password",
+        "whatsapp_phone_number_id",
+        "whatsapp_business_account_id",
+        "whatsapp_access_token",
+        "whatsapp_app_secret",
+        "whatsapp_verify_token",
+        "whatsapp_app_id",
+        mode="before",
+    )
     @classmethod
     def _empty_to_none(cls, v: str | None) -> str | None:
         return v or None
@@ -61,6 +81,19 @@ class Settings(BaseSettings):
             ):
                 raise ValueError("Gerçek modda WhatsApp anahtarları (.env) zorunludur.")
         return self
+
+    @property
+    def webhook_app_secret(self) -> str | None:
+        """İmza doğrulama anahtarı. Mock modda ve anahtar yoksa sabit geliştirme anahtarı kullanılır."""
+        if self.whatsapp_app_secret:
+            return self.whatsapp_app_secret
+        return "mock-app-secret" if self.whatsapp_mock_mode else None
+
+    @property
+    def webhook_verify_token(self) -> str | None:
+        if self.whatsapp_verify_token:
+            return self.whatsapp_verify_token
+        return "mock-verify-token" if self.whatsapp_mock_mode else None
 
     @property
     def is_production(self) -> bool:

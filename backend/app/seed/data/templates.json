@@ -4,19 +4,41 @@
     "category": "UTILITY",
     "kind": "TEXT",
     "parameter_format": "NAMED",
-    "variable_mapping": {"uye_adi": "member.full_name", "ilce": "member.district.name", "iletisim_kisi": "static"},
+    "variable_mapping": {
+      "uye_adi": "member.full_name",
+      "ilce": "member.district.name",
+      "iletisim_kisi": "static"
+    },
     "components": [
-      {"type": "HEADER", "format": "TEXT", "text": "Aramıza Hoş Geldiniz"},
+      {
+        "type": "HEADER",
+        "format": "TEXT",
+        "text": "Aramıza Hoş Geldiniz"
+      },
       {
         "type": "BODY",
         "text": "Merhaba {{uye_adi}}, partimizin {{ilce}} teşkilatına hoş geldiniz! Üyelik kaydınız tamamlandı. Sorularınız için ilçe iletişim sorumlumuz {{iletisim_kisi}} ile bu numara üzerinden iletişime geçebilirsiniz.",
-        "example": {"body_text_named_params": [
-          {"param_name": "uye_adi", "example": "Ayşe Yılmaz"},
-          {"param_name": "ilce", "example": "Kadıköy"},
-          {"param_name": "iletisim_kisi", "example": "Mehmet Çelik"}
-        ]}
+        "example": {
+          "body_text_named_params": [
+            {
+              "param_name": "uye_adi",
+              "example": "Ayşe Yılmaz"
+            },
+            {
+              "param_name": "ilce",
+              "example": "Kadıköy"
+            },
+            {
+              "param_name": "iletisim_kisi",
+              "example": "Mehmet Çelik"
+            }
+          ]
+        }
       },
-      {"type": "FOOTER", "text": "Bilgilendirme almak istemiyorsanız DURDUR yazabilirsiniz."}
+      {
+        "type": "FOOTER",
+        "text": "Bilgilendirme almak istemiyorsanız DURDUR yazabilirsiniz."
+      }
     ]
   },
   {
@@ -24,27 +46,73 @@
     "category": "MARKETING",
     "kind": "TEXT",
     "parameter_format": "NAMED",
-    "variable_mapping": {"uye_adi": "member.full_name", "ilce": "member.district.name", "tarih": "campaign.static", "saat": "campaign.static", "yer": "campaign.static", "gundem": "campaign.static"},
+    "variable_mapping": {
+      "uye_adi": "member.full_name",
+      "ilce": "member.district.name",
+      "tarih": "campaign.static",
+      "saat": "campaign.static",
+      "yer": "campaign.static",
+      "gundem": "campaign.static"
+    },
     "components": [
-      {"type": "HEADER", "format": "TEXT", "text": "İlçe Toplantısı Daveti"},
+      {
+        "type": "HEADER",
+        "format": "TEXT",
+        "text": "İlçe Toplantısı Daveti"
+      },
       {
         "type": "BODY",
         "text": "Sayın {{uye_adi}}, {{ilce}} ilçe teşkilatımızın toplantısı {{tarih}} günü saat {{saat}}'te {{yer}} adresinde yapılacaktır.\n\nGündem: {{gundem}}\n\nKatılım durumunuzu aşağıdaki butonlarla bildirebilirsiniz.",
-        "example": {"body_text_named_params": [
-          {"param_name": "uye_adi", "example": "Ayşe Yılmaz"},
-          {"param_name": "ilce", "example": "Kadıköy"},
-          {"param_name": "tarih", "example": "15 Ocak 2027"},
-          {"param_name": "saat", "example": "19:00"},
-          {"param_name": "yer", "example": "Kadıköy İlçe Başkanlığı"},
-          {"param_name": "gundem", "example": "Yerel seçim hazırlıkları"}
-        ]}
+        "example": {
+          "body_text_named_params": [
+            {
+              "param_name": "uye_adi",
+              "example": "Ayşe Yılmaz"
+            },
+            {
+              "param_name": "ilce",
+              "example": "Kadıköy"
+            },
+            {
+              "param_name": "tarih",
+              "example": "15 Ocak 2027"
+            },
+            {
+              "param_name": "saat",
+              "example": "19:00"
+            },
+            {
+              "param_name": "yer",
+              "example": "Kadıköy İlçe Başkanlığı"
+            },
+            {
+              "param_name": "gundem",
+              "example": "Yerel seçim hazırlıkları"
+            }
+          ]
+        }
       },
-      {"type": "FOOTER", "text": "Durdurmak için DURDUR yazın."},
-      {"type": "BUTTONS", "buttons": [
-        {"type": "QUICK_REPLY", "text": "Katılacağım"},
-        {"type": "QUICK_REPLY", "text": "Katılamayacağım"},
-        {"type": "QUICK_REPLY", "text": "Detaylı Bilgi"}
-      ]}
+      {
+        "type": "FOOTER",
+        "text": "Durdurmak için DURDUR yazın."
+      },
+      {
+        "type": "BUTTONS",
+        "buttons": [
+          {
+            "type": "QUICK_REPLY",
+            "text": "Katılacağım"
+          },
+          {
+            "type": "QUICK_REPLY",
+            "text": "Katılamayacağım"
+          },
+          {
+            "type": "QUICK_REPLY",
+            "text": "Detaylı Bilgi"
+          }
+        ]
+      }
     ]
   },
   {
@@ -52,23 +120,59 @@
     "category": "MARKETING",
     "kind": "TEXT",
     "parameter_format": "NAMED",
-    "variable_mapping": {"uye_adi": "member.full_name", "gorev": "campaign.static", "ilce": "member.district.name", "tarih": "campaign.static"},
+    "variable_mapping": {
+      "uye_adi": "member.full_name",
+      "gorev": "campaign.static",
+      "ilce": "member.district.name",
+      "tarih": "campaign.static"
+    },
     "components": [
-      {"type": "HEADER", "format": "TEXT", "text": "Gönüllü Görev Çağrısı"},
+      {
+        "type": "HEADER",
+        "format": "TEXT",
+        "text": "Gönüllü Görev Çağrısı"
+      },
       {
         "type": "BODY",
         "text": "Merhaba {{uye_adi}}, {{ilce}} ilçemizde {{tarih}} tarihinde \"{{gorev}}\" görevi için gönüllü arkadaşlarımıza ihtiyacımız var. Destek olmak ister misiniz?",
-        "example": {"body_text_named_params": [
-          {"param_name": "uye_adi", "example": "Ayşe Yılmaz"},
-          {"param_name": "ilce", "example": "Kadıköy"},
-          {"param_name": "tarih", "example": "20 Ocak 2027"},
-          {"param_name": "gorev", "example": "Stant çalışması"}
-        ]}
+        "example": {
+          "body_text_named_params": [
+            {
+              "param_name": "uye_adi",
+              "example": "Ayşe Yılmaz"
+            },
+            {
+              "param_name": "ilce",
+              "example": "Kadıköy"
+            },
+            {
+              "param_name": "tarih",
+              "example": "20 Ocak 2027"
+            },
+            {
+              "param_name": "gorev",
+              "example": "Stant çalışması"
+            }
+          ]
+        }
       },
-      {"type": "BUTTONS", "buttons": [
-        {"type": "QUICK_REPLY", "text": "Gönüllü Olmak İstiyorum"},
-        {"type": "QUICK_REPLY", "text": "Bu Sefer Uygun Değilim"}
-      ]}
+      {
+        "type": "FOOTER",
+        "text": "Durdurmak için DURDUR yazın."
+      },
+      {
+        "type": "BUTTONS",
+        "buttons": [
+          {
+            "type": "QUICK_REPLY",
+            "text": "Gönüllü Olmak İstiyorum"
+          },
+          {
+            "type": "QUICK_REPLY",
+            "text": "Bu Sefer Uygun Değilim"
+          }
+        ]
+      }
     ]
   },
   {
@@ -76,22 +180,55 @@
     "category": "UTILITY",
     "kind": "TEXT",
     "parameter_format": "NAMED",
-    "variable_mapping": {"uye_adi": "member.full_name", "etkinlik_adi": "event.name", "tarih": "event.date", "saat": "event.time", "yer": "event.location"},
+    "variable_mapping": {
+      "uye_adi": "member.full_name",
+      "etkinlik_adi": "event.name",
+      "tarih": "event.date",
+      "saat": "event.time",
+      "yer": "event.location"
+    },
     "components": [
       {
         "type": "BODY",
         "text": "Hatırlatma: Sayın {{uye_adi}}, katılım bildirdiğiniz \"{{etkinlik_adi}}\" etkinliği {{tarih}} saat {{saat}}'te {{yer}} adresinde gerçekleşecektir. Görüşmek üzere!",
-        "example": {"body_text_named_params": [
-          {"param_name": "uye_adi", "example": "Ayşe Yılmaz"},
-          {"param_name": "etkinlik_adi", "example": "Mahalle Buluşması"},
-          {"param_name": "tarih", "example": "15 Ocak 2027"},
-          {"param_name": "saat", "example": "19:00"},
-          {"param_name": "yer", "example": "Moda Kültür Merkezi"}
-        ]}
+        "example": {
+          "body_text_named_params": [
+            {
+              "param_name": "uye_adi",
+              "example": "Ayşe Yılmaz"
+            },
+            {
+              "param_name": "etkinlik_adi",
+              "example": "Mahalle Buluşması"
+            },
+            {
+              "param_name": "tarih",
+              "example": "15 Ocak 2027"
+            },
+            {
+              "param_name": "saat",
+              "example": "19:00"
+            },
+            {
+              "param_name": "yer",
+              "example": "Moda Kültür Merkezi"
+            }
+          ]
+        }
       },
-      {"type": "BUTTONS", "buttons": [
-        {"type": "URL", "text": "Konumu Gör", "url": "https://example.org/etkinlik/{{1}}", "example": ["kadikoy-bulusma"]}
-      ]}
+      {
+        "type": "BUTTONS",
+        "buttons": [
+          {
+            "type": "URL",
+            "text": "Konumu Gör",
+            "url": "https://example.org/etkinlik/{{1}}",
+            "example": [
+              "kadikoy-bulusma"
+            ]
+          }
+        ]
+      }
     ]
   },
   {
@@ -99,23 +236,58 @@
     "category": "MARKETING",
     "kind": "TEXT",
     "parameter_format": "NAMED",
-    "variable_mapping": {"uye_adi": "member.full_name", "gundem": "campaign.static", "baglanti": "campaign.static"},
+    "variable_mapping": {
+      "uye_adi": "member.full_name",
+      "gundem": "campaign.static",
+      "baglanti": "campaign.static"
+    },
     "components": [
-      {"type": "HEADER", "format": "TEXT", "text": "Görüşünüz Bizim İçin Önemli"},
+      {
+        "type": "HEADER",
+        "format": "TEXT",
+        "text": "Görüşünüz Bizim İçin Önemli"
+      },
       {
         "type": "BODY",
-        "text": "Merhaba {{uye_adi}}, \"{{gundem}}\" konusundaki görüşlerinizi almak istiyoruz. Kısa anketimize katılarak katkı sağlayabilirsiniz: {{baglanti}}",
-        "example": {"body_text_named_params": [
-          {"param_name": "uye_adi", "example": "Ayşe Yılmaz"},
-          {"param_name": "gundem", "example": "Mahalle parkları"},
-          {"param_name": "baglanti", "example": "https://example.org/anket"}
-        ]}
+        "text": "Merhaba {{uye_adi}}, \"{{gundem}}\" konusundaki görüşlerinizi almak istiyoruz. Kısa anketimize {{baglanti}} adresinden katılarak katkı sağlayabilirsiniz. Teşekkür ederiz.",
+        "example": {
+          "body_text_named_params": [
+            {
+              "param_name": "uye_adi",
+              "example": "Ayşe Yılmaz"
+            },
+            {
+              "param_name": "gundem",
+              "example": "Mahalle parkları"
+            },
+            {
+              "param_name": "baglanti",
+              "example": "https://example.org/anket"
+            }
+          ]
+        }
       },
-      {"type": "BUTTONS", "buttons": [
-        {"type": "QUICK_REPLY", "text": "Memnunum"},
-        {"type": "QUICK_REPLY", "text": "Geliştirilmeli"},
-        {"type": "QUICK_REPLY", "text": "Fikrim Yok"}
-      ]}
+      {
+        "type": "FOOTER",
+        "text": "Durdurmak için DURDUR yazın."
+      },
+      {
+        "type": "BUTTONS",
+        "buttons": [
+          {
+            "type": "QUICK_REPLY",
+            "text": "Memnunum"
+          },
+          {
+            "type": "QUICK_REPLY",
+            "text": "Geliştirilmeli"
+          },
+          {
+            "type": "QUICK_REPLY",
+            "text": "Fikrim Yok"
+          }
+        ]
+      }
     ]
   },
   {
@@ -123,20 +295,40 @@
     "category": "UTILITY",
     "kind": "TEXT",
     "parameter_format": "NAMED",
-    "variable_mapping": {"uye_adi": "member.full_name", "baglanti": "campaign.static"},
+    "variable_mapping": {
+      "uye_adi": "member.full_name",
+      "baglanti": "campaign.static"
+    },
     "components": [
       {
         "type": "BODY",
-        "text": "Sayın {{uye_adi}}, üyelik bilgilerinizin güncel olması bizim için önemlidir. Adres, telefon veya ilgi alanlarınızda değişiklik varsa aşağıdaki bağlantıdan güncelleyebilirsiniz: {{baglanti}}",
-        "example": {"body_text_named_params": [
-          {"param_name": "uye_adi", "example": "Ayşe Yılmaz"},
-          {"param_name": "baglanti", "example": "https://example.org/uyelik"}
-        ]}
+        "text": "Sayın {{uye_adi}}, üyelik bilgilerinizin güncel olması bizim için önemlidir. Adres, telefon veya ilgi alanlarınızda değişiklik varsa {{baglanti}} adresinden güncelleyebilirsiniz. Teşekkür ederiz.",
+        "example": {
+          "body_text_named_params": [
+            {
+              "param_name": "uye_adi",
+              "example": "Ayşe Yılmaz"
+            },
+            {
+              "param_name": "baglanti",
+              "example": "https://example.org/uyelik"
+            }
+          ]
+        }
       },
-      {"type": "BUTTONS", "buttons": [
-        {"type": "QUICK_REPLY", "text": "Bilgilerim Güncel"},
-        {"type": "QUICK_REPLY", "text": "Güncellemek İstiyorum"}
-      ]}
+      {
+        "type": "BUTTONS",
+        "buttons": [
+          {
+            "type": "QUICK_REPLY",
+            "text": "Bilgilerim Güncel"
+          },
+          {
+            "type": "QUICK_REPLY",
+            "text": "Güncellemek İstiyorum"
+          }
+        ]
+      }
     ]
   },
   {
@@ -144,16 +336,31 @@
     "category": "UTILITY",
     "kind": "TEXT",
     "parameter_format": "NAMED",
-    "variable_mapping": {"uye_adi": "member.full_name", "etkinlik_adi": "event.name", "ilce": "member.district.name"},
+    "variable_mapping": {
+      "uye_adi": "member.full_name",
+      "etkinlik_adi": "event.name",
+      "ilce": "member.district.name"
+    },
     "components": [
       {
         "type": "BODY",
         "text": "Sayın {{uye_adi}}, {{ilce}} ilçemizde düzenlenen \"{{etkinlik_adi}}\" toplantısına katılımınız için teşekkür ederiz. Toplantı notları ve sonraki adımlar kısa süre içinde paylaşılacaktır.",
-        "example": {"body_text_named_params": [
-          {"param_name": "uye_adi", "example": "Ayşe Yılmaz"},
-          {"param_name": "ilce", "example": "Kadıköy"},
-          {"param_name": "etkinlik_adi", "example": "Ocak Ayı İlçe Toplantısı"}
-        ]}
+        "example": {
+          "body_text_named_params": [
+            {
+              "param_name": "uye_adi",
+              "example": "Ayşe Yılmaz"
+            },
+            {
+              "param_name": "ilce",
+              "example": "Kadıköy"
+            },
+            {
+              "param_name": "etkinlik_adi",
+              "example": "Ocak Ayı İlçe Toplantısı"
+            }
+          ]
+        }
       }
     ]
   },
@@ -162,19 +369,35 @@
     "category": "UTILITY",
     "kind": "TEXT",
     "parameter_format": "NAMED",
-    "variable_mapping": {"uye_adi": "member.full_name"},
+    "variable_mapping": {
+      "uye_adi": "member.full_name"
+    },
     "components": [
       {
         "type": "BODY",
         "text": "Sayın {{uye_adi}}, WhatsApp üzerinden bilgilendirme mesajları almaya devam etmek istiyor musunuz? Tercihinizi dilediğiniz zaman değiştirebilirsiniz.",
-        "example": {"body_text_named_params": [
-          {"param_name": "uye_adi", "example": "Ayşe Yılmaz"}
-        ]}
+        "example": {
+          "body_text_named_params": [
+            {
+              "param_name": "uye_adi",
+              "example": "Ayşe Yılmaz"
+            }
+          ]
+        }
       },
-      {"type": "BUTTONS", "buttons": [
-        {"type": "QUICK_REPLY", "text": "Bilgilendirme Almak İstiyorum"},
-        {"type": "QUICK_REPLY", "text": "Bilgilendirme Durdur"}
-      ]}
+      {
+        "type": "BUTTONS",
+        "buttons": [
+          {
+            "type": "QUICK_REPLY",
+            "text": "Bilgi Almak İstiyorum"
+          },
+          {
+            "type": "QUICK_REPLY",
+            "text": "Bilgilendirme Durdur"
+          }
+        ]
+      }
     ]
   },
   {
@@ -182,43 +405,132 @@
     "category": "MARKETING",
     "kind": "CAROUSEL",
     "parameter_format": "NAMED",
-    "variable_mapping": {"uye_adi": "member.full_name", "ilce": "member.district.name"},
+    "variable_mapping": {
+      "uye_adi": "member.full_name",
+      "ilce": "member.district.name"
+    },
     "components": [
       {
         "type": "BODY",
         "text": "Merhaba {{uye_adi}}, {{ilce}} ilçemizde bu ay sizi bekleyen etkinlikler aşağıda. Katılmak istediğiniz etkinliği seçebilirsiniz.",
-        "example": {"body_text_named_params": [
-          {"param_name": "uye_adi", "example": "Ayşe Yılmaz"},
-          {"param_name": "ilce", "example": "Kadıköy"}
-        ]}
+        "example": {
+          "body_text_named_params": [
+            {
+              "param_name": "uye_adi",
+              "example": "Ayşe Yılmaz"
+            },
+            {
+              "param_name": "ilce",
+              "example": "Kadıköy"
+            }
+          ]
+        }
       },
       {
         "type": "CAROUSEL",
         "cards": [
-          {"components": [
-            {"type": "HEADER", "format": "IMAGE", "example": {"header_handle": ["seed-placeholder-handle-1"]}},
-            {"type": "BODY", "text": "Mahalle Buluşması — Halkla yüz yüze sohbet ve dinleme toplantısı."},
-            {"type": "BUTTONS", "buttons": [
-              {"type": "QUICK_REPLY", "text": "Katılacağım"},
-              {"type": "URL", "text": "Detaylar", "url": "https://example.org/etkinlik/{{1}}", "example": ["mahalle-bulusmasi"]}
-            ]}
-          ]},
-          {"components": [
-            {"type": "HEADER", "format": "IMAGE", "example": {"header_handle": ["seed-placeholder-handle-2"]}},
-            {"type": "BODY", "text": "Gençlik Söyleşisi — Üniversiteli gençlerle gelecek vizyonu üzerine söyleşi."},
-            {"type": "BUTTONS", "buttons": [
-              {"type": "QUICK_REPLY", "text": "Katılacağım"},
-              {"type": "URL", "text": "Detaylar", "url": "https://example.org/etkinlik/{{1}}", "example": ["genclik-soylesisi"]}
-            ]}
-          ]},
-          {"components": [
-            {"type": "HEADER", "format": "IMAGE", "example": {"header_handle": ["seed-placeholder-handle-3"]}},
-            {"type": "BODY", "text": "Kadın Kolları Çalıştayı — Yerel sorunlara çözüm önerileri çalıştayı."},
-            {"type": "BUTTONS", "buttons": [
-              {"type": "QUICK_REPLY", "text": "Katılacağım"},
-              {"type": "URL", "text": "Detaylar", "url": "https://example.org/etkinlik/{{1}}", "example": ["kadin-kollari-calistayi"]}
-            ]}
-          ]}
+          {
+            "components": [
+              {
+                "type": "HEADER",
+                "format": "IMAGE",
+                "example": {
+                  "header_handle": [
+                    "seed-placeholder-handle-1"
+                  ]
+                }
+              },
+              {
+                "type": "BODY",
+                "text": "Mahalle Buluşması — Halkla yüz yüze sohbet ve dinleme toplantısı."
+              },
+              {
+                "type": "BUTTONS",
+                "buttons": [
+                  {
+                    "type": "QUICK_REPLY",
+                    "text": "Katılacağım"
+                  },
+                  {
+                    "type": "URL",
+                    "text": "Detaylar",
+                    "url": "https://example.org/etkinlik/{{1}}",
+                    "example": [
+                      "mahalle-bulusmasi"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "components": [
+              {
+                "type": "HEADER",
+                "format": "IMAGE",
+                "example": {
+                  "header_handle": [
+                    "seed-placeholder-handle-2"
+                  ]
+                }
+              },
+              {
+                "type": "BODY",
+                "text": "Gençlik Söyleşisi — Üniversiteli gençlerle gelecek vizyonu üzerine söyleşi."
+              },
+              {
+                "type": "BUTTONS",
+                "buttons": [
+                  {
+                    "type": "QUICK_REPLY",
+                    "text": "Katılacağım"
+                  },
+                  {
+                    "type": "URL",
+                    "text": "Detaylar",
+                    "url": "https://example.org/etkinlik/{{1}}",
+                    "example": [
+                      "genclik-soylesisi"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "components": [
+              {
+                "type": "HEADER",
+                "format": "IMAGE",
+                "example": {
+                  "header_handle": [
+                    "seed-placeholder-handle-3"
+                  ]
+                }
+              },
+              {
+                "type": "BODY",
+                "text": "Kadın Kolları Çalıştayı — Yerel sorunlara çözüm önerileri çalıştayı."
+              },
+              {
+                "type": "BUTTONS",
+                "buttons": [
+                  {
+                    "type": "QUICK_REPLY",
+                    "text": "Katılacağım"
+                  },
+                  {
+                    "type": "URL",
+                    "text": "Detaylar",
+                    "url": "https://example.org/etkinlik/{{1}}",
+                    "example": [
+                      "kadin-kollari-calistayi"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
         ]
       }
     ]
