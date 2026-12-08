@@ -1,0 +1,144 @@
+[
+  {
+    "key": "global_opt_out",
+    "name": "Global Bilgilendirme Durdurma (Opt-Out)",
+    "description": "Üye herhangi bir anda DURDUR / İPTAL yazarsa veya 'Bilgilendirme Durdur' butonuna basarsa rızası geri alınır. Sistem akışıdır; her gelen mesajda diğer akışlardan önce değerlendirilir.",
+    "is_system": true,
+    "is_active": true,
+    "priority": 0,
+    "trigger_config": {
+      "keywords": ["durdur", "iptal", "dur", "stop", "abonelikten çık"],
+      "match": "exact_normalized",
+      "button_payloads": ["Bilgilendirme Durdur"]
+    },
+    "graph": {
+      "nodes": [
+        {"id": "t1", "type": "TRIGGER", "position": {"x": 0, "y": 0},
+         "data": {"label": "DURDUR / İPTAL veya 'Bilgilendirme Durdur'"}},
+        {"id": "u1", "type": "UPDATE_MEMBER_FIELD", "position": {"x": 0, "y": 140},
+         "data": {"label": "Rızayı geri al", "updates": {"opt_in_status": false, "opt_out_timestamp": "{{now}}"}, "consent_event": "OPT_OUT"}},
+        {"id": "a1", "type": "ADD_TAG", "position": {"x": 0, "y": 280},
+         "data": {"label": "Etiket: bilgilendirme_durdurdu", "tags": ["bilgilendirme_durdurdu"]}},
+        {"id": "s1", "type": "SEND_TEXT", "position": {"x": 0, "y": 420},
+         "data": {"label": "Teyit mesajı", "text": "Talebiniz alındı. Artık tarafınıza bilgilendirme mesajı gönderilmeyecektir. Fikrinizi değiştirirseniz BAŞLAT yazmanız yeterlidir."}}
+      ],
+      "edges": [
+        {"id": "e1", "source": "t1", "target": "u1"},
+        {"id": "e2", "source": "u1", "target": "a1"},
+        {"id": "e3", "source": "a1", "target": "s1"}
+      ]
+    }
+  },
+  {
+    "key": "etkinlik_katilim_yaniti",
+    "name": "Etkinlik Katılım Yanıtı",
+    "description": "ilce_toplanti_daveti şablonundaki butonlara verilen yanıtları işler.",
+    "is_system": false,
+    "is_active": true,
+    "priority": 10,
+    "trigger_config": {
+      "button_payloads": ["Katılacağım", "Katılamayacağım", "Detaylı Bilgi"],
+      "template_names": ["ilce_toplanti_daveti", "ilce_etkinlikleri_carousel"]
+    },
+    "graph": {
+      "nodes": [
+        {"id": "t1", "type": "TRIGGER", "position": {"x": 300, "y": 0},
+         "data": {"label": "Davet butonu yanıtı"}},
+        {"id": "c1", "type": "CONDITION", "position": {"x": 300, "y": 140},
+         "data": {"label": "Hangi buton?", "subject": "reply.text", "branches": [
+           {"handle": "katilacak", "operator": "equals", "value": "Katılacağım"},
+           {"handle": "katilamiyor", "operator": "equals", "value": "Katılamayacağım"},
+           {"handle": "detay", "operator": "equals", "value": "Detaylı Bilgi"}
+         ]}},
+        {"id": "a1", "type": "ADD_TAG", "position": {"x": 0, "y": 300},
+         "data": {"label": "Etiket: etkinlik_katilacak", "tags": ["etkinlik_katilacak"], "remove_tags": ["etkinlik_katilamiyor"], "attendance": "GOING"}},
+        {"id": "s1", "type": "SEND_TEXT", "position": {"x": 0, "y": 440},
+         "data": {"label": "Katılım onayı", "text": "Teşekkürler {{uye_adi}}! Katılımınızı kaydettik. Etkinlikten bir gün önce size hatırlatma göndereceğiz."}},
+        {"id": "a2", "type": "ADD_TAG", "position": {"x": 300, "y": 300},
+         "data": {"label": "Etiket: etkinlik_katilamiyor", "tags": ["etkinlik_katilamiyor"], "remove_tags": ["etkinlik_katilacak"], "attendance": "NOT_GOING"}},
+        {"id": "s2", "type": "SEND_TEXT", "position": {"x": 300, "y": 440},
+         "data": {"label": "Bilgi notu", "text": "Bilgilendirmeniz için teşekkürler {{uye_adi}}. Bir sonraki etkinlikte görüşmek dileğiyle."}},
+        {"id": "h1", "type": "HANDOFF_TO_AGENT", "position": {"x": 600, "y": 300},
+         "data": {"label": "İlçe ekibine devret", "assign_to": "district_admin", "message": "Detaylı bilgi için ilçe ekibimiz en kısa sürede size dönüş yapacak."}}
+      ],
+      "edges": [
+        {"id": "e1", "source": "t1", "target": "c1"},
+        {"id": "e2", "source": "c1", "sourceHandle": "katilacak", "target": "a1", "label": "Katılacağım"},
+        {"id": "e3", "source": "a1", "target": "s1"},
+        {"id": "e4", "source": "c1", "sourceHandle": "katilamiyor", "target": "a2", "label": "Katılamayacağım"},
+        {"id": "e5", "source": "a2", "target": "s2"},
+        {"id": "e6", "source": "c1", "sourceHandle": "detay", "target": "h1", "label": "Detaylı Bilgi"}
+      ]
+    }
+  },
+  {
+    "key": "yeni_uye_gonullu_yonlendirme",
+    "name": "Yeni Üye / Gönüllü Yönlendirme",
+    "description": "Üyelik durumu → ilçe → ilgi alanı → gönüllü görevi sorularını sorar, başvuruyu ilgili ilçe sorumlusuna atar ve bildirim gönderir.",
+    "is_system": false,
+    "is_active": true,
+    "priority": 50,
+    "trigger_config": {
+      "keywords": ["merhaba", "selam", "gönüllü", "gönüllü olmak istiyorum", "üye olmak istiyorum"],
+      "match": "contains_normalized",
+      "button_payloads": ["Gönüllü Olmak İstiyorum"]
+    },
+    "graph": {
+      "nodes": [
+        {"id": "t1", "type": "TRIGGER", "position": {"x": 300, "y": 0},
+         "data": {"label": "Merhaba / Gönüllü anahtar kelimeleri"}},
+        {"id": "b1", "type": "SEND_INTERACTIVE_BUTTONS", "position": {"x": 300, "y": 130},
+         "data": {"label": "Üye misiniz?", "body": "Merhaba! Size daha iyi yardımcı olabilmemiz için: partimizin üyesi misiniz?",
+                  "buttons": [{"id": "uye_evet", "title": "Evet, üyeyim"}, {"id": "uye_hayir", "title": "Hayır"}],
+                  "save_to": "uye_mi"}},
+        {"id": "c1", "type": "CONDITION", "position": {"x": 300, "y": 270},
+         "data": {"label": "Üyelik yanıtı", "subject": "context.uye_mi", "branches": [
+           {"handle": "evet", "operator": "equals", "value": "uye_evet"},
+           {"handle": "hayir", "operator": "equals", "value": "uye_hayir"}
+         ]}},
+        {"id": "u0", "type": "UPDATE_MEMBER_FIELD", "position": {"x": 550, "y": 400},
+         "data": {"label": "Aday olarak işaretle", "updates": {"membership_status": "PROSPECT"}}},
+        {"id": "l1", "type": "SEND_LIST_MENU", "position": {"x": 300, "y": 530},
+         "data": {"label": "İlçe seçimi", "body": "Hangi ilçede yaşıyorsunuz?", "button": "İlçe Seç",
+                  "dynamic_rows": "districts_of_member_province", "save_to": "ilce_id"}},
+        {"id": "u1", "type": "UPDATE_MEMBER_FIELD", "position": {"x": 300, "y": 660},
+         "data": {"label": "İlçeyi kaydet", "updates": {"district_id": "{{context.ilce_id}}"}}},
+        {"id": "l2", "type": "SEND_LIST_MENU", "position": {"x": 300, "y": 790},
+         "data": {"label": "İlgi alanı", "body": "Hangi alanda katkı sunmak istersiniz?", "button": "Alan Seç",
+                  "sections": [{"title": "İlgi Alanları", "rows": [
+                    {"id": "genclik", "title": "Gençlik Çalışmaları"},
+                    {"id": "kadin", "title": "Kadın Çalışmaları"},
+                    {"id": "cevre", "title": "Çevre ve Şehircilik"},
+                    {"id": "egitim", "title": "Eğitim"},
+                    {"id": "sosyal_yardim", "title": "Sosyal Yardımlaşma"},
+                    {"id": "saha", "title": "Saha Çalışması"}
+                  ]}],
+                  "save_to": "ilgi_alani"}},
+        {"id": "a1", "type": "ADD_TAG", "position": {"x": 300, "y": 920},
+         "data": {"label": "İlgi alanı + gönüllü adayı", "tags": ["gonullu_aday"], "add_interest_from": "context.ilgi_alani"}},
+        {"id": "b2", "type": "SEND_INTERACTIVE_BUTTONS", "position": {"x": 300, "y": 1050},
+         "data": {"label": "Gönüllü görevi", "body": "Hangi gönüllü görevinde yer almak istersiniz?",
+                  "buttons": [{"id": "gorev_saha", "title": "Saha / Stant"}, {"id": "gorev_dijital", "title": "Sosyal Medya"}, {"id": "gorev_org", "title": "Organizasyon"}],
+                  "save_to": "gorev"}},
+        {"id": "n1", "type": "NOTIFY_ADMIN", "position": {"x": 300, "y": 1180},
+         "data": {"label": "İlçe sorumlusuna ata ve bildir", "target": "district_admin", "create_volunteer_application": true,
+                  "title": "Yeni gönüllü başvurusu", "body": "{{uye_adi}} {{context.gorev}} görevi için gönüllü olmak istiyor."}},
+        {"id": "s1", "type": "SEND_TEXT", "position": {"x": 300, "y": 1310},
+         "data": {"label": "Teşekkür", "text": "Teşekkürler {{uye_adi}}! Başvurunuz ilçe sorumlumuza iletildi; en kısa sürede sizinle iletişime geçilecek."}}
+      ],
+      "edges": [
+        {"id": "e1", "source": "t1", "target": "b1"},
+        {"id": "e2", "source": "b1", "target": "c1"},
+        {"id": "e3", "source": "c1", "sourceHandle": "evet", "target": "l1", "label": "Evet"},
+        {"id": "e4", "source": "c1", "sourceHandle": "hayir", "target": "u0", "label": "Hayır"},
+        {"id": "e5", "source": "u0", "target": "l1"},
+        {"id": "e6", "source": "l1", "target": "u1"},
+        {"id": "e7", "source": "u1", "target": "l2"},
+        {"id": "e8", "source": "l2", "target": "a1"},
+        {"id": "e9", "source": "a1", "target": "b2"},
+        {"id": "e10", "source": "b2", "target": "n1"},
+        {"id": "e11", "source": "n1", "target": "s1"}
+      ]
+    }
+  }
+]
