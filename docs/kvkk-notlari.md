@@ -36,10 +36,20 @@ Siyasi parti üyeliği ve siyasi görüşe ilişkin veriler KVKK m.6 kapsamında
 | Unutulma hakkı: kimlik bilgileri, mesaj içerikleri, iç notlar ve gönüllü başvurusu anonimleştirilir; rıza geçmişi ispat için kalır | `POST /members/{id}/anonymize` |
 | Webhook: HMAC-SHA256 imza doğrulaması, aynı gövdenin tekrar işlenmemesi | `app/api/v1/webhooks.py` |
 
+## Faz 3'te eklenenler
+
+| Tedbir | Yer |
+|---|---|
+| Kampanyada rıza kapısı iki kez uygulanır: başlatırken rızasızlar `SKIPPED_NO_CONSENT` olarak yazılır, her mesajdan hemen önce de yeniden kontrol edilir (başlatmadan sonra DURDUR diyen kişiye gönderilmez) | `app/services/campaigns.py` |
+| `campaign.send` (hedef kitle sayıları ile), `campaign.pause/resume/cancel`, `flow.publish`, `conversation.assign` denetim kayıtları | `app/api/v1/campaigns.py`, `flows.py`, `inbox.py` |
+| DURDUR / İPTAL / STOP veya "Bilgilendirme Durdur" butonu rızayı **her durumda** geri alır (konuşma temsilcideyken ya da başka bir akış yanıt beklerken de). Kanıt olarak mesaj kimliği saklanır | `global_opt_out` sistem akışı, `app/flows/engine.py` |
+| Yeniden rıza yalnızca kişinin kendi "BAŞLAT" mesajıyla verilir (kaynak `whatsapp`, mesaj kimliği kanıt) | `global_opt_in` sistem akışı |
+| Sistem akışları kapatılamaz ve silinemez | `app/api/v1/flows.py` |
+| Akış oturumlarındaki yanıtlar bölge kapsamına göre gösterilir; gönüllüler gelen kutusunda telefonu maskeli görür | `app/api/v1/flows.py`, `inbox.py` |
+
 ## Sonraki fazlarda eklenecekler
 
-- Kampanya gönderiminde alıcı bazında `SKIPPED_NO_CONSENT` kapısı ve `campaign.send` kaydı (Faz 3)
-- "DURDUR" yanıtıyla otomatik opt-out (Faz 3 karar ağacı)
+- KVKK ekranı ve raporlama arayüzü (Faz 4)
 
 ## Altyapı / hukuk ekibinin sorumluluğunda
 

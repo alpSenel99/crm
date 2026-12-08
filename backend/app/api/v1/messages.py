@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -8,10 +7,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import DB, Meta, require
-from app.models import MediaAsset, Template, User
+from app.models import Template, User
 from app.rbac.roles import Perm
 from app.schemas.messaging import CardInput, MessageOut, SendTemplateRequest, SendTextRequest
 from app.services import audit, messaging
+from app.services.media import MediaReferenceError, resolve_media_ref
 from app.services.members import get_scoped_member
 from app.services.template_vars import VariableResolutionError
 from app.whatsapp.client import WhatsAppClient, get_whatsapp_client
@@ -41,16 +41,10 @@ def http_error(e: Exception) -> HTTPException:
 
 async def resolve_media(db: AsyncSession, ref: str | None) -> dict[str, Any] | None:
     """Medya referansı: yüklenen MediaAsset id'si (UUID) veya doğrudan Meta media_id."""
-    if not ref:
-        return None
     try:
-        asset_id = uuid.UUID(ref)
-    except ValueError:
-        return {"id": ref}
-    asset = await db.get(MediaAsset, asset_id)
-    if asset is None or not asset.meta_media_id:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Medya bulunamadı veya Meta'ya yüklenmemiş.")
-    return {"id": asset.meta_media_id}
+        return await resolve_media_ref(db, ref)
+    except MediaReferenceError as e:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(e)) from None
 
 
 async def resolve_cards(db: AsyncSession, cards: list[CardInput]) -> list[dict[str, Any]]:

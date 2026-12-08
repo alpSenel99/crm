@@ -63,6 +63,11 @@ class Message(UUIDPk, CreatedAt, Base):
     __tablename__ = "messages"
     __table_args__ = (Index("ix_messages_conversation_created", "conversation_id", "created_at"),)
 
+    # now() işlem başlangıcıdır; aynı işlemdeki gelen mesaj + bot yanıtı doğru sıralansın diye gerçek saat
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("clock_timestamp()"), nullable=False
+    )
+
     conversation_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("conversations.id", ondelete="CASCADE")
     )

@@ -7,61 +7,16 @@ import io
 import json
 import uuid
 
-import pytest
 from openpyxl import Workbook, load_workbook
 from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.models import AuditLog, ConsentEvent, Conversation, Member, Message, WebhookEvent
-from app.models.enums import ConversationStatus, MessageDirection, MessageStatus, UserRole
+from app.models.enums import ConversationStatus, MessageDirection, MessageStatus
 from app.whatsapp import webhook_payloads as wp
-from app.whatsapp.client import MockClient, set_whatsapp_client
 from app.whatsapp.signature import sign
-from tests.conftest import auth, get_district, login, make_user
-
-WEBHOOK = "/api/v1/webhooks/whatsapp"
-
-
-def rand_phone(suffix: str = "") -> str:
-    base = f"90532{uuid.uuid4().int % 10**7:07d}"
-    return base[: len(base) - len(suffix)] + suffix if suffix else base
-
-
-@pytest.fixture(autouse=True)
-def mock_client():
-    client = MockClient(get_settings())
-    set_whatsapp_client(client)
-    yield client
-    set_whatsapp_client(None)
-
-
-async def post_signed(client, payload: dict, secret: str | None = None):
-    body = json.dumps(payload).encode()
-    sig = sign(body, secret or get_settings().webhook_app_secret)
-    return await client.post(
-        WEBHOOK, content=body, headers={"X-Hub-Signature-256": sig, "Content-Type": "application/json"}
-    )
-
-
-@pytest.fixture
-async def ctx(db, client):
-    kadikoy = await get_district(db, "Kadıköy")
-    cankaya = await get_district(db, "Çankaya")
-    users = {
-        "super": await make_user(db, UserRole.SUPER_ADMIN),
-        "il_ist": await make_user(db, UserRole.PROVINCE_ADMIN, province_id=34),
-        "ilce_kad": await make_user(db, UserRole.DISTRICT_ADMIN, province_id=34, district_id=kadikoy.id),
-        "gonullu": await make_user(db, UserRole.VOLUNTEER, province_id=34, district_id=kadikoy.id),
-    }
-    tokens = {k: await login(client, u.email) for k, u in users.items()}
-    return {"users": users, "tokens": tokens, "kadikoy": kadikoy, "cankaya": cankaya}
-
-
-async def create_member(client, token, **kw):
-    body = {"full_name": "Deneme Üye", "phone": rand_phone()} | kw
-    r = await client.post("/api/v1/members", json=body, headers=auth(token))
-    assert r.status_code == 201, r.text
-    return r.json()
+from tests.conftest import auth
+from tests.helpers import TEXT_TEMPLATE, WEBHOOK, approved_template, create_member, post_signed, rand_phone
 
 
 # ------------------------------------------------------------------ webhook
@@ -124,42 +79,12 @@ async def test_inbound_button_and_list_replies(client, db):
         .scalars()
         .all()
     )
-    payloads = [json.dumps(m.content, ensure_ascii=False) for m in msgs]
+    # Karar ağacı aktifse araya bot yanıtları girebilir; yalnızca gelen mesajlar kontrol edilir
+    payloads = [json.dumps(m.content, ensure_ascii=False) for m in msgs if m.direction == MessageDirection.INBOUND]
     assert "gonullu_ol" in payloads[0] and "egitim" in payloads[1] and "Katılacağım" in payloads[2]
 
 
 # ------------------------------------------------------------------ gönderim + durumlar
-TEXT_TEMPLATE = {
-    "category": "UTILITY",
-    "language": "tr",
-    "parameter_format": "NAMED",
-    "components": [
-        {
-            "type": "BODY",
-            "text": "Sayın {{uye_adi}}, toplantımız {{yer}} adresinde yapılacaktır.",
-            "example": {
-                "body_text_named_params": [
-                    {"param_name": "uye_adi", "example": "Ayşe"},
-                    {"param_name": "yer", "example": "İl Başkanlığı"},
-                ]
-            },
-        }
-    ],
-    "variable_mapping": {"uye_adi": "member.first_name", "yer": "static"},
-}
-
-
-async def approved_template(client, token) -> dict:
-    body = TEXT_TEMPLATE | {"name": f"test_toplanti_{uuid.uuid4().hex[:6]}"}
-    r = await client.post("/api/v1/templates", json=body, headers=auth(token))
-    assert r.status_code == 201, r.text
-    assert r.json()["status"] == "DRAFT"
-    s = await client.post(f"/api/v1/templates/{r.json()['id']}/submit", headers=auth(token))
-    assert s.status_code == 200, s.text
-    assert s.json()["status"] == "APPROVED"  # mock modda anında onay
-    return s.json()
-
-
 async def test_template_validate_endpoint(client, ctx):
     t = ctx["tokens"]["super"]
     bad = TEXT_TEMPLATE | {"name": "Kötü İsim"}

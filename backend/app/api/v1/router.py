@@ -3,6 +3,9 @@ from fastapi import APIRouter
 from app.api.v1 import (
     audit_logs,
     auth,
+    campaigns,
+    flows,
+    inbox,
     media,
     members,
     members_io,
@@ -29,3 +32,6 @@ api_router.include_router(media.router)
 api_router.include_router(members_io.router)
 api_router.include_router(members.router)
 api_router.include_router(segments.router)
+api_router.include_router(campaigns.router)
+api_router.include_router(flows.router)
+api_router.include_router(inbox.router)

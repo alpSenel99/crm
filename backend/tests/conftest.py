@@ -168,3 +168,28 @@ async def login(client: AsyncClient, email: str, password: str = TEST_PASSWORD) 
 
 def auth(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
+
+
+# ------------------------------------------------------------------ WhatsApp / Faz 2-3 ortak fixture'lar
+@pytest.fixture(autouse=True)
+def mock_client():
+    from app.whatsapp.client import MockClient, set_whatsapp_client
+
+    client = MockClient(get_settings())
+    set_whatsapp_client(client)
+    yield client
+    set_whatsapp_client(None)
+
+
+@pytest.fixture
+async def ctx(db, client):
+    kadikoy = await get_district(db, "Kadıköy")
+    cankaya = await get_district(db, "Çankaya")
+    users = {
+        "super": await make_user(db, UserRole.SUPER_ADMIN),
+        "il_ist": await make_user(db, UserRole.PROVINCE_ADMIN, province_id=34),
+        "ilce_kad": await make_user(db, UserRole.DISTRICT_ADMIN, province_id=34, district_id=kadikoy.id),
+        "gonullu": await make_user(db, UserRole.VOLUNTEER, province_id=34, district_id=kadikoy.id),
+    }
+    tokens = {k: await login(client, u.email) for k, u in users.items()}
+    return {"users": users, "tokens": tokens, "kadikoy": kadikoy, "cankaya": cankaya}

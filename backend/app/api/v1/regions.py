@@ -7,6 +7,7 @@ from app.api.deps import DB, CurrentUser
 from app.models import District, Province
 from app.rbac.scoping import scope_query
 from app.schemas.common import DistrictOut, ProvinceOut
+from app.utils.turkish import tr_sort_key
 
 router = APIRouter(prefix="/regions", tags=["Bölgeler"])
 
@@ -29,11 +30,4 @@ async def list_districts(province_id: int, db: DB, user: CurrentUser):
     return sorted(rows, key=lambda d: _tr_sort_key(d.name))
 
 
-_TR_ALPHABET = "abcçdefgğhıijklmnoöprsştuüvyz"
-_TR_ORDER = {ch: i for i, ch in enumerate(_TR_ALPHABET)}
-
-
-def _tr_sort_key(text: str) -> list[int]:
-    from app.utils.turkish import tr_lower
-
-    return [_TR_ORDER.get(ch, 100 + ord(ch)) for ch in tr_lower(text)]
+_tr_sort_key = tr_sort_key  # geriye dönük ad

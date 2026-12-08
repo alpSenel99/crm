@@ -8,6 +8,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from PIL import Image, UnidentifiedImageError
 from sqlalchemy import select
@@ -132,3 +133,21 @@ def media_path(asset: MediaAsset) -> Path:
     if root not in path.parents:
         raise MediaValidationError("Geçersiz dosya yolu.")
     return path
+
+
+class MediaReferenceError(ValueError):
+    pass
+
+
+async def resolve_media_ref(db: AsyncSession, ref: str | None) -> dict[str, Any] | None:
+    """Medya referansı: yüklenen MediaAsset id'si (UUID) veya doğrudan Meta media_id → {"id": media_id}."""
+    if not ref:
+        return None
+    try:
+        asset_id = uuid.UUID(str(ref))
+    except ValueError:
+        return {"id": str(ref)}
+    asset = await db.get(MediaAsset, asset_id)
+    if asset is None or not asset.meta_media_id:
+        raise MediaReferenceError("Medya bulunamadı veya Meta'ya yüklenmemiş.")
+    return {"id": asset.meta_media_id}

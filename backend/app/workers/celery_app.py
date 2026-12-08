@@ -1,4 +1,4 @@
-"""Celery iskeleti. Kampanya gönderimi ve zamanlama görevleri Faz 3'te eklenecek."""
+"""Celery uygulaması ve beat zamanlaması. Görevler: app/workers/tasks.py"""
 
 from __future__ import annotations
 
@@ -18,6 +18,13 @@ celery_app.conf.update(
     task_acks_late=True,
     worker_prefetch_multiplier=1,
     broker_connection_retry_on_startup=True,
+    include=["app.workers.tasks"],
+    beat_schedule={
+        # Zamanı gelen kampanyaları başlat + çalışan kampanyaların göndericisini canlı tut
+        "kampanya-zamanlayici": {"task": "campaigns.dispatch_scheduled", "schedule": 30.0},
+        # Yanıt beklerken süresi dolan karar ağacı oturumlarını kapat
+        "akis-suresi-dolanlar": {"task": "flows.expire_runs", "schedule": 600.0},
+    },
 )
 
 

@@ -51,6 +51,12 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(api_router)
+
+    # Karar ağacı motoru gelen mesajları webhook servisinden dinler
+    from app.flows.engine import on_inbound
+    from app.services.webhook import register_inbound_hook
+
+    register_inbound_hook(on_inbound)
     return app
 
 

@@ -122,7 +122,12 @@ def test_seed_templates_file():
 
 def test_seed_flows_file():
     data = json.loads(resources.files("app.seed").joinpath("data", "flows.json").read_text("utf-8"))
-    assert {f["key"] for f in data} == {"global_opt_out", "etkinlik_katilim_yaniti", "yeni_uye_gonullu_yonlendirme"}
+    assert {f["key"] for f in data} == {
+        "global_opt_out",
+        "global_opt_in",
+        "etkinlik_katilim_yaniti",
+        "yeni_uye_gonullu_yonlendirme",
+    }
     for f in data:
         ids = {n["id"] for n in f["graph"]["nodes"]}
         for e in f["graph"]["edges"]:

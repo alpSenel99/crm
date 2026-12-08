@@ -1,6 +1,8 @@
 name: parti-crm
 
 x-backend: &backend
+  # Tek imaj: migrate/backend/worker/beat aynı imajı kullanır (bir derleme hepsini günceller)
+  image: parti-crm-backend:dev
   build:
     context: ./backend
   env_file: .env

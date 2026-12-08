@@ -16,7 +16,7 @@ from tests.conftest import get_district
 async def test_migration_at_head(db):
     # migrated_db fixture'ı base → head → base → head döngüsünü zaten çalıştırdı
     version = (await db.execute(text("SELECT version_num FROM alembic_version"))).scalar_one()
-    assert version == "0001"
+    assert version == "0003"
 
 
 async def test_expected_tables_exist(db):
@@ -117,7 +117,7 @@ async def test_seed_is_idempotent(db, monkeypatch):
     assert first.counts["provinces"] == 81
     assert first.counts["districts"] == 973
     assert first.counts["templates"] == 9
-    assert first.counts["flows"] == 3
+    assert first.counts["flows"] == 4
     assert second.created_credentials == []  # ikinci çalıştırmada yeni kullanıcı yok
 
     kadikoy_admin = (await db.execute(select(User).where(User.email == "ilce.kadikoy@example.org"))).scalar_one()

@@ -44,6 +44,13 @@ class Settings(BaseSettings):
     # Mock modda bu son eke sahip numaralara gönderim "başarısız" simüle edilir (hata akışı testi için)
     whatsapp_mock_fail_suffix: str = "9999"
     campaign_default_rate_per_sec: int = 20
+    # Meta'nın numara başına gönderim hızı (varsayılan katman ~80 mesaj/sn); tüm kampanyalar toplamı
+    whatsapp_global_rate_per_sec: int = 80
+    campaign_max_attempts: int = 3
+    campaign_retry_base_sec: int = 30
+    campaign_batch_size: int = 50
+    flow_run_ttl_hours: int = 24
+    flow_max_steps: int = 30
 
     media_root: str = "media"
     import_max_bytes: int = 10 * 1024 * 1024

@@ -88,6 +88,21 @@ Tüm uçlar: http://localhost:8000/docs
 ve (örnek medya yüklemesi için) `WHATSAPP_APP_ID`. Webhook adresi Meta panelinde
 `https://<alan-adı>/api/v1/webhooks/whatsapp` olarak tanımlanır. `WHATSAPP_APP_SECRET` boşsa webhook 503 döner.
 
+### Kampanyalar ve karar ağaçları (Faz 3)
+
+- **Kampanya:** `POST /api/v1/campaigns` ile taslak oluşturulur. `GET /campaigns/{id}/audience` hedef
+  kitleyi (rızalı / rızasız / geçersiz) ve eksikleri gösterir. `POST /campaigns/{id}/launch` gönderimi
+  başlatır; `scheduled_at` gelecekteyse kampanya zamanlanır. Gönderimi `worker` servisi yapar.
+  Hız sınırı kampanya başına `rate_limit_per_sec`, numara başına `WHATSAPP_GLOBAL_RATE_PER_SEC` değeridir.
+  Geçici Meta hataları `CAMPAIGN_MAX_ATTEMPTS` kadar tekrar denenir. `beat` 30 saniyede bir zamanı gelen
+  kampanyaları başlatır, takılan kampanyaları da yeniden kuyruğa alır.
+- **Karar ağaçları:** Gelen her mesaj, yayınlanmış akışlara göre işlenir. Taslak `PUT /flows/{id}` ile
+  düzenlenir, `POST /flows/{id}/publish` ile doğrulanıp yayınlanır. DURDUR ve BAŞLAT sistem akışlarıdır;
+  kapatılamaz ve silinemez.
+- **Gelen kutusu:** Konuşmalar `/api/v1/inbox/conversations` altındadır. Temsilci yanıt verdiğinde ya da
+  konuşma birine atandığında bot o konuşmada susar. Konuşma kapatılınca üyenin sonraki mesajı bot ile
+  yeni bir konuşma açar.
+
 ## Proje yapısı
 
 ```
@@ -99,10 +114,12 @@ backend/
     rbac/       rol→izin matrisi ve bölge kapsamı (scope_query)
     services/   audit, auth, kullanıcılar, üyeler, segmentler, içe/dışa aktarma, mesajlaşma, webhook, medya
     whatsapp/   Meta Cloud API v23.0 istemcisi + mock, payload üreticileri, şablon kuralları, imza
+    flows/      karar ağacı grafiği doğrulayıcı ve çalışma motoru
     api/v1/     auth, users, regions, audit-logs, members, segments, import-jobs, templates, media,
-                messages, webhooks, simulator
+                messages, webhooks, simulator, campaigns, flows, inbox, notifications, tasks,
+                volunteer-applications
     seed/       81 il / 973 ilçe, 9 şablon, 3 karar ağacı, demo veriler
-    workers/    Celery (Faz 3'te kampanya görevleri)
+    workers/    Celery: kampanya gönderimi, zamanlayıcı, akış süresi dolumu
   alembic/      migration'lar
   tests/
 frontend/       Faz 4 (Next.js)
@@ -111,5 +128,5 @@ frontend/       Faz 4 (Next.js)
 ## Yol haritası
 
 - **Faz 2 (tamam):** Meta Cloud API istemcisi, mock/simülatör modu, imza doğrulamalı webhook, Üye CRM + CSV/Excel içe/dışa aktarma
-- **Faz 3:** Celery kampanya kuyruğu (KVKK opt-in kapısı), karar ağacı motoru, ortak gelen kutusu API'leri
+- **Faz 3 (tamam):** Celery kampanya kuyruğu (KVKK opt-in kapısı, hız sınırı, tekrar deneme), karar ağacı motoru, ortak gelen kutusu API'leri
 - **Faz 4:** Next.js yönetim paneli

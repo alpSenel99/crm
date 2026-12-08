@@ -38,3 +38,12 @@ def slugify(text: str) -> str:
     s = tr_lower(text).translate(_ASCII_MAP)
     s = re.sub(r"[^a-z0-9]+", "-", s)
     return s.strip("-")
+
+
+_TR_ALPHABET = "abcçdefgğhıijklmnoöprsştuüvyz"
+_TR_ORDER = {ch: i for i, ch in enumerate(_TR_ALPHABET)}
+
+
+def tr_sort_key(text: str) -> list[int]:
+    """Türk alfabesi sırası (Ç, Ğ, I, İ, Ö, Ş, Ü doğru yerde)."""
+    return [_TR_ORDER.get(ch, 100 + ord(ch)) for ch in tr_lower(text)]
