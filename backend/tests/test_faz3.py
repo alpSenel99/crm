@@ -442,7 +442,10 @@ async def test_volunteer_flow_end_to_end(client, db, ctx, flows, mock_client):
 
     # İlçe yöneticisi başvuruyu görür; Ankara il yöneticisi görmez
     r = await client.get("/api/v1/volunteer-applications", headers=auth(ctx["tokens"]["ilce_kad"]))
-    assert any(x["id"] == str(va.id) for x in r.json()["items"])
+    row = next(x for x in r.json()["items"] if x["id"] == str(va.id))
+    assert row["member_name"] == member.full_name  # panel üye adını ayrı sorgu olmadan gösterir
+    tasks = (await client.get("/api/v1/tasks", headers=auth(ctx["tokens"]["ilce_kad"]))).json()["items"]
+    assert any(t["member_name"] == member.full_name for t in tasks)
 
 
 async def test_flow_invalid_answers_hand_off_and_paged_lists(client, db, ctx, flows, mock_client):
@@ -714,3 +717,50 @@ async def test_inbound_and_bot_reply_are_ordered(client, db, flows):
     )
     assert [m.direction.value for m in msgs] == ["INBOUND", "OUTBOUND", "INBOUND", "OUTBOUND"]
     assert len({m.created_at for m in msgs}) == 4
+
+
+async def test_reports_overview_and_events(client, db, ctx):
+    tk = ctx["tokens"]
+    m = await create_member(client, tk["super"], district_id=ctx["kadikoy"].id, opt_in_status=True, consent_note="F")
+    await inbound(client, m["phone"], text="rapor için mesaj")
+    r = await client.get("/api/v1/reports/overview", headers=auth(tk["ilce_kad"]))
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["members"]["total"] >= 1 and data["members"]["opted_in"] >= 1
+    assert len(data["traffic"]) == 14 and data["traffic"][-1]["inbound"] >= 1
+    assert all(d["name"] == "Kadıköy" for d in data["districts"])  # ilçe yöneticisi yalnızca kendi ilçesi
+    assert (await client.get("/api/v1/reports/overview", headers=auth(tk["gonullu"]))).status_code == 403
+    db.add(
+        Event(
+            name="Rapor Etkinliği",
+            province_id=34,
+            district_id=ctx["kadikoy"].id,
+            starts_at=datetime.now(UTC) + timedelta(days=1),
+        )
+    )
+    await db.commit()
+    ev = (await client.get("/api/v1/events", headers=auth(tk["ilce_kad"]))).json()
+    assert any(e["name"] == "Rapor Etkinliği" for e in ev)
+
+
+async def test_inbox_member_filter_includes_resolved(client, db, ctx):
+    tk = ctx["tokens"]
+    m = await create_member(client, tk["super"], district_id=ctx["kadikoy"].id, opt_in_status=True, consent_note="F")
+    await inbound(client, m["phone"], text="üye filtresi")
+    r = await client.get("/api/v1/inbox/conversations", params={"member_id": m["id"]}, headers=auth(tk["ilce_kad"]))
+    items = r.json()["items"]
+    assert len(items) == 1 and items[0]["member"]["id"] == m["id"]
+    cid = items[0]["id"]
+    assert (
+        await client.post(f"/api/v1/inbox/conversations/{cid}/resolve", headers=auth(tk["ilce_kad"]))
+    ).status_code == 200
+    r = await client.get("/api/v1/inbox/conversations", params={"member_id": m["id"]}, headers=auth(tk["ilce_kad"]))
+    assert [c["status"] for c in r.json()["items"]] == ["RESOLVED"]
+
+
+async def test_audit_log_includes_actor_name(client, ctx):
+    tk = ctx["tokens"]
+    await create_member(client, tk["super"], district_id=ctx["kadikoy"].id, opt_in_status=True, consent_note="F")
+    r = await client.get("/api/v1/audit-logs", params={"action": "member.create", "limit": 5}, headers=auth(tk["super"]))
+    assert r.status_code == 200, r.text
+    assert r.json()["items"][0]["actor_name"]

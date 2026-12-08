@@ -50,4 +50,11 @@ async def list_audit_logs(
         .scalars()
         .all()
     )
-    return Page(items=[AuditLogOut.model_validate(r) for r in rows], total=total, limit=limit, offset=offset)
+    ids = {r.actor_user_id for r in rows if r.actor_user_id}
+    names = dict((await db.execute(select(User.id, User.full_name).where(User.id.in_(ids)))).all()) if ids else {}
+    items = []
+    for r in rows:
+        o = AuditLogOut.model_validate(r)
+        o.actor_name = names.get(r.actor_user_id)
+        items.append(o)
+    return Page(items=items, total=total, limit=limit, offset=offset)

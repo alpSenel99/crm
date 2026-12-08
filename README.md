@@ -2,7 +2,7 @@
 
 Resmî **Meta WhatsApp Cloud API (v23.0)** tabanlı, self-hosted, Türkçe arayüzlü ve KVKK odaklı üye yönetim platformu.
 
-> Durum: **Faz 1 tamamlandı** (iskelet, şema, RBAC, kimlik doğrulama, denetim kaydı, seed).
+> Durum: **Faz 1–4 tamamlandı** (altyapı ve RBAC, WhatsApp istemcisi ve üye CRM, kampanya ve karar ağacı motoru, Next.js yönetim paneli).
 > Mimari plan: [docs/faz-1-mimari-plan.md](docs/faz-1-mimari-plan.md) · KVKK notları: [docs/kvkk-notlari.md](docs/kvkk-notlari.md)
 
 ## Gereksinimler
@@ -24,7 +24,8 @@ docker compose up --build
 Bu komut sırasıyla:
 1. PostgreSQL 17 ve Redis 7'yi başlatır (`crm` ve `crm_test` veritabanları oluşturulur),
 2. `migrate` servisi ile `alembic upgrade head` + `python -m app.seed` çalıştırır,
-3. API'yi (`http://localhost:8000`), Celery worker ve beat servislerini başlatır.
+3. API'yi (`http://localhost:8000`), Celery worker ve beat servislerini başlatır,
+4. yönetim panelini derleyip `http://localhost:3000` adresinde açar (port `PANEL_PORT` ile değiştirilebilir).
 
 İlk çalıştırmada oluşturulan kullanıcıların parolaları **yalnızca bir kez** `migrate` loguna yazılır:
 
@@ -32,6 +33,7 @@ Bu komut sırasıyla:
 docker compose logs migrate
 ```
 
+- Yönetim paneli: http://localhost:3000
 - API dokümantasyonu: http://localhost:8000/docs
 - Sağlık kontrolü: http://localhost:8000/health
 
@@ -103,6 +105,36 @@ ve (örnek medya yüklemesi için) `WHATSAPP_APP_ID`. Webhook adresi Meta paneli
   konuşma birine atandığında bot o konuşmada susar. Konuşma kapatılınca üyenin sonraki mesajı bot ile
   yeni bir konuşma açar.
 
+### Yönetim paneli (Faz 4)
+
+Panel `frontend/` altındadır (Next.js 16, Tailwind, React Flow). Tarayıcı yalnızca panelle konuşur;
+`/api/v1/*` istekleri panel sunucusu üzerinden backend'e aktarılır. Bu yüzden CORS gerekmez ve
+yenileme çerezi httpOnly kalır. Erişim belirteci yalnızca bellekte tutulur. Menü, kullanıcının
+izinlerine göre oluşur: yetkisi olmayan sayfa menüde görünmez, backend de isteği reddeder.
+
+| Sayfa | İçerik |
+|---|---|
+| Genel bakış | Üye ve rıza sayıları, 14 günlük mesaj trafiği, ilçe dağılımı, son kampanyalar |
+| Gelen kutusu | Ortak gelen kutusu: atama, 24 saat penceresi, şablonla yeniden açma, notlar |
+| Görevler ve başvurular | Akışların açtığı görevler ve gönüllü başvuruları |
+| Üyeler / Segmentler / İçe aktarma | Üye CRM, kayıtlı filtreler, CSV/Excel içe ve dışa aktarma |
+| Şablonlar | Meta kurallarıyla anlık doğrulama ve telefon önizlemesi |
+| Kampanyalar | Hedef kitle kontrolü, başlatma, duraklatma ve teslim raporu |
+| Karar ağaçları | Sürükle-bırak akış editörü: anlık doğrulama, taslak, yayınlama ve sürüm |
+| WhatsApp simülatörü | Mock modunda üye gibi mesaj ve buton yanıtı gönderme |
+| KVKK işlemleri | Veri dökümü (erişim hakkı) ve anonimleştirme (unutulma hakkı) |
+| Kullanıcılar / Denetim kaydı / Hesabım | Kullanıcı yönetimi, değiştirilemez işlem kaydı, iki adımlı doğrulama kurulumu |
+
+Geliştirme sırasında panel, backend Docker'da çalışırken yerelde de açılabilir:
+
+```powershell
+npm --prefix frontend install
+npm --prefix frontend run dev
+```
+
+Backend API'si değişirse tipleri yeniden üretin: `npm --prefix frontend run gen:api`.
+Kontroller (`frontend/` içinde): `npx tsc --noEmit` ve `npm run lint`.
+
 ## Proje yapısı
 
 ```
@@ -122,11 +154,14 @@ backend/
     workers/    Celery: kampanya gönderimi, zamanlayıcı, akış süresi dolumu
   alembic/      migration'lar
   tests/
-frontend/       Faz 4 (Next.js)
+frontend/
+  src/app/        sayfalar: (panel)/ altında her sayfa page.tsx + view.tsx
+  src/components/ arayüz bileşenleri: shell, ui, members, templates, campaigns, inbox, flows, wa
+  src/lib/        API istemcisi (OpenAPI tipli), oturum, etiketler, yardımcılar
 ```
 
 ## Yol haritası
 
 - **Faz 2 (tamam):** Meta Cloud API istemcisi, mock/simülatör modu, imza doğrulamalı webhook, Üye CRM + CSV/Excel içe/dışa aktarma
 - **Faz 3 (tamam):** Celery kampanya kuyruğu (KVKK opt-in kapısı, hız sınırı, tekrar deneme), karar ağacı motoru, ortak gelen kutusu API'leri
-- **Faz 4:** Next.js yönetim paneli
+- **Faz 4 (tamam):** Next.js yönetim paneli: üye CRM, şablon önizleme, kampanya raporu, gelen kutusu, akış editörü, KVKK ve kullanıcı ekranları

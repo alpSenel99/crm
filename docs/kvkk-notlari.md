@@ -47,9 +47,16 @@ Siyasi parti üyeliği ve siyasi görüşe ilişkin veriler KVKK m.6 kapsamında
 | Sistem akışları kapatılamaz ve silinemez | `app/api/v1/flows.py` |
 | Akış oturumlarındaki yanıtlar bölge kapsamına göre gösterilir; gönüllüler gelen kutusunda telefonu maskeli görür | `app/api/v1/flows.py`, `inbox.py` |
 
-## Sonraki fazlarda eklenecekler
+## Faz 4'te eklenenler
 
-- KVKK ekranı ve raporlama arayüzü (Faz 4)
+| Tedbir | Yer |
+|---|---|
+| Erişim belirteci tarayıcıda yalnızca bellekte tutulur; yenileme çerezi httpOnly'dir ve panel ile API aynı kökenden sunulur | `frontend/src/lib/api.ts`, `next.config.ts` |
+| İki adımlı doğrulaması olmayan yöneticiler, kurulum bitene kadar yalnızca hesap sayfasını açabilir | `frontend/src/components/shell/panel-shell.tsx`, `/hesap` |
+| KVKK ekranı: veri dökümü ve anonimleştirme. Anonimleştirme gerekçe ister ve üyenin adının yazılmasıyla onaylanır; yetki yalnızca genel merkezdedir | `/kvkk`, `components/members/kvkk-actions.tsx` |
+| Denetim kaydı ekranı salt okunurdur. Önce/sonra değerleri, IP ve işlemi yapan kişi bölge kapsamına göre gösterilir | `/denetim`, `app/api/v1/audit_logs.py` |
+| Panelde rıza durumu her listede metin ve işaretle gösterilir; kampanya başlatmadan önce rızasız kişi sayısı ayrıca belirtilir | `ConsentMark`, kampanya hazırlık kontrolleri |
+| Panel imajı root olmayan kullanıcıyla çalışır ve gizli anahtar içermez (backend adresi derleme argümanıdır) | `frontend/Dockerfile` |
 
 ## Altyapı / hukuk ekibinin sorumluluğunda
 

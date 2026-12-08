@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+/*
+ * Pusula paleti: kâğıt zemin, mürekkep metin, tek eylem rengi (pusula yeşili).
+ * Parti renkleri bilerek kullanılmaz; renk yalnızca durum bildirir.
+ */
+:root {
+  --paper: #f4f6f5;
+  --surface: #ffffff;
+  --ink: #14262b;
+  --ink-2: #4a5c60;
+  --ink-3: #74868a;
+  --rule: #d5dddb;
+  --rule-2: #e6ecea;
+  --compass: #0e6b60;
+  --compass-ink: #0a5249;
+  --compass-wash: #e3f0ed;
+  --consent: #2e7d4f;
+  --consent-wash: #e5f2ea;
+  --warn: #a86a12;
+  --warn-wash: #f8eedc;
+  --error: #b3261e;
+  --error-wash: #f9e5e3;
+  --wa-chat: #efeae2;
+  --wa-out: #d9fdd3;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-rule: var(--rule);
+  --color-rule-2: var(--rule-2);
+  --color-compass: var(--compass);
+  --color-compass-ink: var(--compass-ink);
+  --color-compass-wash: var(--compass-wash);
+  --color-consent: var(--consent);
+  --color-consent-wash: var(--consent-wash);
+  --color-warn: var(--warn);
+  --color-warn-wash: var(--warn-wash);
+  --color-error: var(--error);
+  --color-error-wash: var(--error-wash);
+  --color-wa-chat: var(--wa-chat);
+  --color-wa-out: var(--wa-out);
+  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  --font-cond: var(--font-plex-cond), var(--font-plex), ui-sans-serif, sans-serif;
+  --radius-ctl: 6px;
+  --radius-panel: 10px;
+}
+
+html {
+  font-size: 15px;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum" 1;
+}
+
+:focus-visible {
+  outline: 2px solid var(--compass);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.react-flow__attribution {
+  display: none;
+}
+
+/* Panel yalnızca açık temada; React Flow’un light-dark() renkleri sistem karanlık moduna kaymasın. */
+.react-flow {
+  color-scheme: light;
+  --xy-edge-stroke-default: var(--ink-3);
+  --xy-edge-label-background-color-default: var(--paper);
+}

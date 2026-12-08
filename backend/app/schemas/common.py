@@ -81,3 +81,4 @@ class AuditLogOut(BaseModel):
     after: dict[str, Any] | None
     ip: str | None
     created_at: datetime
+    actor_name: str | None = None

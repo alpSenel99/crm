@@ -78,5 +78,19 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  frontend:
+    # Yönetim paneli. /api/v1 istekleri aynı kökenden backend'e aktarılır (CORS ve çerez sorunu yok).
+    build:
+      context: ./frontend
+      args:
+        BACKEND_URL: http://backend:8000
+    image: parti-crm-frontend:dev
+    ports:
+      - "${PANEL_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   pgdata:

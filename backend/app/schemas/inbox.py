@@ -106,6 +106,8 @@ class TaskOut(BaseModel):
     status: TaskStatus
     due_at: datetime | None
     created_at: datetime
+    member_name: str | None = None
+    assignee_name: str | None = None
 
 
 class TaskUpdate(BaseModel):
@@ -124,6 +126,8 @@ class VolunteerApplicationOut(BaseModel):
     status: VolunteerApplicationStatus
     assigned_user_id: uuid.UUID | None
     created_at: datetime
+    member_name: str | None = None
+    assignee_name: str | None = None
 
 
 class VolunteerApplicationUpdate(BaseModel):

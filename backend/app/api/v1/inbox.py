@@ -175,6 +175,7 @@ async def list_conversations(
     assigned: Annotated[str | None, Query(description="me | unassigned | <kullanıcı id>")] = None,
     q: Annotated[str | None, Query(max_length=100)] = None,
     bot_active: bool | None = None,
+    member_id: Annotated[uuid.UUID | None, Query(description="Tek üyenin konuşmaları (tüm durumlar)")] = None,
     limit: int = Query(default=30, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ):
@@ -186,8 +187,12 @@ async def list_conversations(
     stmt = (
         stmt.where(Conversation.status.in_(status_))
         if status_
+        else stmt
+        if member_id
         else stmt.where(Conversation.status != ConversationStatus.RESOLVED)
     )
+    if member_id:
+        stmt = stmt.where(Conversation.member_id == member_id)
     if assigned == "me":
         stmt = stmt.where(Conversation.assigned_user_id == user.id)
     elif assigned == "unassigned":
@@ -437,6 +442,27 @@ async def read_one(notification_id: uuid.UUID, db: DB, user: CurrentUser):
     return n
 
 
+async def _with_names(db, rows, schema):
+    """Görev/başvuru listesine üye ve atanan kullanıcı adlarını ekler (tek sorguda)."""
+    member_ids = {r.member_id for r in rows if r.member_id}
+    user_ids = {r.assigned_user_id for r in rows if r.assigned_user_id}
+    members = (
+        dict((await db.execute(select(Member.id, Member.full_name).where(Member.id.in_(member_ids)))).all())
+        if member_ids
+        else {}
+    )
+    users = (
+        dict((await db.execute(select(User.id, User.full_name).where(User.id.in_(user_ids)))).all()) if user_ids else {}
+    )
+    out = []
+    for r in rows:
+        o = schema.model_validate(r)
+        o.member_name = members.get(r.member_id)
+        o.assignee_name = users.get(r.assigned_user_id)
+        out.append(o)
+    return out
+
+
 # ------------------------------------------------------------------ görevler
 @router.get("/tasks", response_model=Page[TaskOut], summary="Görevler")
 async def list_tasks(
@@ -454,7 +480,7 @@ async def list_tasks(
         stmt = stmt.where(Task.status == status_)
     total = (await db.execute(count_query(stmt))).scalar_one()
     rows = (await db.execute(stmt.order_by(Task.created_at.desc()).limit(limit).offset(offset))).scalars().all()
-    return Page(items=rows, total=total, limit=limit, offset=offset)
+    return Page(items=await _with_names(db, rows, TaskOut), total=total, limit=limit, offset=offset)
 
 
 @router.patch("/tasks/{task_id}", response_model=TaskOut, summary="Görev durumunu/atamasını güncelle")
@@ -476,7 +502,7 @@ async def update_task(task_id: uuid.UUID, body: TaskUpdate, db: DB, user: Reader
         task.assigned_user_id = body.assigned_user_id
     await db.commit()
     await db.refresh(task)
-    return task
+    return (await _with_names(db, [task], TaskOut))[0]
 
 
 # ------------------------------------------------------------------ gönüllü başvuruları
@@ -497,7 +523,7 @@ async def list_applications(
         .scalars()
         .all()
     )
-    return Page(items=rows, total=total, limit=limit, offset=offset)
+    return Page(items=await _with_names(db, rows, VolunteerApplicationOut), total=total, limit=limit, offset=offset)
 
 
 @router.patch("/volunteer-applications/{app_id}", response_model=VolunteerApplicationOut, summary="Başvuru güncelle")
@@ -523,4 +549,4 @@ async def update_application(app_id: uuid.UUID, body: VolunteerApplicationUpdate
         va.assigned_user_id = body.assigned_user_id
     await db.commit()
     await db.refresh(va)
-    return va
+    return (await _with_names(db, [va], VolunteerApplicationOut))[0]
