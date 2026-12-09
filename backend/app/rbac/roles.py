@@ -27,6 +27,7 @@ class Perm(enum.StrEnum):
     USER_MANAGE = "user:manage"
     AUDIT_READ = "audit:read"
     REPORT_READ = "report:read"
+    SYSTEM_READ = "system:read"  # Meta bağlantı durumu gibi sistem ayarları; yalnızca merkez
 
 
 _REGIONAL_ADMIN = {

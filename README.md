@@ -90,6 +90,11 @@ Tüm uçlar: http://localhost:8000/docs
 ve (örnek medya yüklemesi için) `WHATSAPP_APP_ID`. Webhook adresi Meta panelinde
 `https://<alan-adı>/api/v1/webhooks/whatsapp` olarak tanımlanır. `WHATSAPP_APP_SECRET` boşsa webhook 503 döner.
 
+Meta'nın ücretsiz test numarasıyla adım adım kurulum (geliştirici hesabı, tünel, webhook, kalıcı anahtar):
+**[docs/meta-kurulum.md](docs/meta-kurulum.md)**. Geliştirme için Cloudflare tüneli Docker'a eklidir
+(`docker compose --profile tunnel up -d cloudflared`); panelde **Yönetim → WhatsApp bağlantısı** sayfası
+her adımı kendiliğinden kontrol eder ve Meta'ya verilecek webhook adresini gösterir.
+
 ### Kampanyalar ve karar ağaçları (Faz 3)
 
 - **Kampanya:** `POST /api/v1/campaigns` ile taslak oluşturulur. `GET /campaigns/{id}/audience` hedef

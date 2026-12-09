@@ -7,6 +7,7 @@ import {
   Inbox,
   type LucideIcon,
   Megaphone,
+  MessageCircle,
   MessageSquareDashed,
   ScrollText,
   ShieldCheck,
@@ -50,6 +51,7 @@ export const NAV: { label: string; items: NavItem[] }[] = [
       { href: "/kvkk", label: "KVKK işlemleri", icon: ShieldCheck, perm: "member:export" },
       { href: "/kullanicilar", label: "Kullanıcılar", icon: UserCog, perm: "user:read" },
       { href: "/denetim", label: "Denetim kaydı", icon: ScrollText, perm: "audit:read" },
+      { href: "/whatsapp-baglantisi", label: "WhatsApp bağlantısı", icon: MessageCircle, perm: "system:read" },
     ],
   },
 ];

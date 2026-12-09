@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     whatsapp_verify_token: str | None = None
     whatsapp_app_id: str | None = None  # şablon header örneği için resumable upload
     whatsapp_graph_base_url: str = "https://graph.facebook.com"
+    # Geliştirmede Meta testi için açılan cloudflared tünelinin metrik adresi (docker compose ayarlar)
+    tunnel_metrics_url: str | None = None
     whatsapp_http_timeout_sec: float = 15.0
     whatsapp_max_retries: int = 3
     # Mock modda bu son eke sahip numaralara gönderim "başarısız" simüle edilir (hata akışı testi için)
@@ -69,6 +71,7 @@ class Settings(BaseSettings):
         "whatsapp_app_secret",
         "whatsapp_verify_token",
         "whatsapp_app_id",
+        "tunnel_metrics_url",
         mode="before",
     )
     @classmethod

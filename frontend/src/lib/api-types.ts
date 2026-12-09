@@ -1399,10 +1399,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/whatsapp-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Meta WhatsApp bağlantı durumu */
+        get: operations["whatsapp_status_api_v1_system_whatsapp_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountCheck */
+        AccountCheck: {
+            /** Ok */
+            ok: boolean;
+            /** Error */
+            error?: string | null;
+            /** Name */
+            name?: string | null;
+        };
         /** ActiveRunOut */
         ActiveRunOut: {
             /**
@@ -1653,6 +1679,17 @@ export interface components {
             button_params?: {
                 [key: string]: string;
             };
+        };
+        /** ConfigItem */
+        ConfigItem: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Required */
+            required: boolean;
+            /** Set */
+            set: boolean;
         };
         /** ConsentChange */
         ConsentChange: {
@@ -2460,6 +2497,19 @@ export interface components {
          * @enum {string}
          */
         ParameterFormat: "NAMED" | "POSITIONAL";
+        /** PhoneCheck */
+        PhoneCheck: {
+            /** Ok */
+            ok: boolean;
+            /** Error */
+            error?: string | null;
+            /** Display Phone Number */
+            display_phone_number?: string | null;
+            /** Verified Name */
+            verified_name?: string | null;
+            /** Quality Rating */
+            quality_rating?: string | null;
+        };
         /** ProvinceOut */
         ProvinceOut: {
             /** Id */
@@ -2895,6 +2945,17 @@ export interface components {
             /** Template Names */
             template_names?: string[];
         };
+        /** TunnelCheck */
+        TunnelCheck: {
+            /** Configured */
+            configured: boolean;
+            /** Running */
+            running: boolean;
+            /** Public Url */
+            public_url?: string | null;
+            /** Webhook Url */
+            webhook_url?: string | null;
+        };
         /** UserCreate */
         UserCreate: {
             /**
@@ -3021,6 +3082,36 @@ export interface components {
             status?: components["schemas"]["VolunteerApplicationStatus"] | null;
             /** Assigned User Id */
             assigned_user_id?: string | null;
+        };
+        /** WebhookActivity */
+        WebhookActivity: {
+            /** Last Received At */
+            last_received_at: string | null;
+            /** Received 24H */
+            received_24h: number;
+        };
+        /** WhatsAppStatusOut */
+        WhatsAppStatusOut: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "mock" | "live";
+            /** Api Version */
+            api_version: string;
+            /** Config */
+            config: components["schemas"]["ConfigItem"][];
+            phone: components["schemas"]["PhoneCheck"] | null;
+            account: components["schemas"]["AccountCheck"] | null;
+            tunnel: components["schemas"]["TunnelCheck"];
+            /** Webhook Path */
+            webhook_path: string;
+            webhook: components["schemas"]["WebhookActivity"];
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
         };
     };
     responses: never;
@@ -6095,6 +6186,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    whatsapp_status_api_v1_system_whatsapp_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppStatusOut"];
                 };
             };
         };

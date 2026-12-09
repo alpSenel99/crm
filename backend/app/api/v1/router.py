@@ -14,6 +14,7 @@ from app.api.v1 import (
     reports,
     segments,
     simulator,
+    system,
     templates,
     users,
     webhooks,
@@ -37,3 +38,4 @@ api_router.include_router(campaigns.router)
 api_router.include_router(flows.router)
 api_router.include_router(inbox.router)
 api_router.include_router(reports.router)
+api_router.include_router(system.router)
