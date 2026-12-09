@@ -50,18 +50,64 @@ export const FAMILY: Record<NodeType, { family: string; accent: string }> = {
   END: { family: "Bitiş", accent: "var(--rule)" },
 };
 
+/** Panelde görünen kutu adları. Soru ve Kaydet, motorda iki ayrı tip olsa da kullanıcıya tek kutu olarak sunulur. */
 export const FALLBACK_LABELS: Record<NodeType, string> = {
-  TRIGGER: "Tetikleyici",
-  SEND_TEXT: "Metin gönder",
-  SEND_INTERACTIVE_BUTTONS: "Butonlu soru",
-  SEND_LIST_MENU: "Liste menüsü",
+  TRIGGER: "Başlangıç",
+  SEND_TEXT: "Mesaj gönder",
+  SEND_INTERACTIVE_BUTTONS: "Soru sor",
+  SEND_LIST_MENU: "Soru sor (liste)",
   CONDITION: "Koşul",
-  UPDATE_MEMBER_FIELD: "Üye alanını güncelle",
-  ADD_TAG: "Etiket ekle/çıkar",
-  NOTIFY_ADMIN: "Yöneticiye bildir / görev ata",
-  HANDOFF_TO_AGENT: "Canlı temsilciye devret",
+  UPDATE_MEMBER_FIELD: "Kaydet: üye bilgisi",
+  ADD_TAG: "Kaydet: etiket",
+  NOTIFY_ADMIN: "Yöneticiye bildir",
+  HANDOFF_TO_AGENT: "Temsilciye devret",
   END: "Bitir",
 };
+
+export type Option = { id: string; title: string; description?: string };
+
+/** Sorunun cevapları; motorda butonlar (en fazla 3) ya da liste satırları (en fazla 10) olarak durur. */
+export function optionsOf(d: NodeData): Option[] {
+  if (Array.isArray(d.buttons)) return d.buttons as Option[];
+  if (Array.isArray(d.sections)) return (d.sections as SectionDef[]).flatMap((s) => s.rows ?? []);
+  return [];
+}
+
+export const MAX_BUTTONS = 3;
+export const MAX_ROWS = 10;
+
+/**
+ * Cevap sayısına göre doğru WhatsApp biçimini seçer: 3'e kadar düğme, fazlası liste.
+ * Cevap kimlikleri korunur, böylece cevaplara bağlı çıkışlar kopmaz.
+ */
+export function questionShape(d: NodeData, options: Option[]): { type: NodeType; data: NodeData } {
+  const rest = { ...d };
+  delete rest.buttons;
+  delete rest.sections;
+  if (options.length <= MAX_BUTTONS) {
+    return {
+      type: "SEND_INTERACTIVE_BUTTONS",
+      data: { ...rest, buttons: options.map(({ id, title }) => ({ id, title })) },
+    };
+  }
+  return {
+    type: "SEND_LIST_MENU",
+    data: { ...rest, button: str(rest.button) || "Seçenekler", sections: [{ title: "", rows: options }] },
+  };
+}
+
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+
+/** Kutunun alt kenarındaki çıkışlar: koşulda dallar, soruda her cevap, ikisinde de "Diğer". */
+export function exitsOf(n: FlowNode): { handle: string; text: string }[] | null {
+  if (n.type === "CONDITION")
+    return [...branchesOf(n.data).map((b) => ({ handle: b.handle, text: branchSummary(b) })), { handle: DEFAULT_HANDLE, text: "Diğer" }];
+  if (WAITING.includes(n.type as NodeType)) {
+    if (n.data.dynamic_rows) return [{ handle: DEFAULT_HANDLE, text: "Seçim yapılınca" }];
+    return [...optionsOf(n.data).map((o) => ({ handle: o.id, text: o.title || "…" })), { handle: DEFAULT_HANDLE, text: "Diğer" }];
+  }
+  return null;
+}
 
 export const OPERATOR_LABEL: Record<string, string> = {
   equals: "eşittir",
@@ -98,7 +144,7 @@ export function defaultData(type: NodeType): NodeData {
     case "SEND_TEXT":
       return { label: "Metin", text: "" };
     case "SEND_INTERACTIVE_BUTTONS":
-      return { label: "Soru", body: "", buttons: [{ id: "evet", title: "Evet" }], save_to: "" };
+      return { label: "Soru", body: "", buttons: [{ id: "evet", title: "Evet" }, { id: "hayir", title: "Hayır" }] };
     case "SEND_LIST_MENU":
       return { label: "Liste", body: "", button: "Seçenekler", sections: [{ title: "", rows: [] }], save_to: "" };
     case "CONDITION":
@@ -106,7 +152,7 @@ export function defaultData(type: NodeType): NodeData {
     case "UPDATE_MEMBER_FIELD":
       return { label: "Üye güncelle", updates: {} };
     case "ADD_TAG":
-      return { label: "Etiket", tags: [] };
+      return { label: "Etiketle", tags: [] };
     case "NOTIFY_ADMIN":
       return { label: "Bildirim", target: "district_admin", title: "", body: "" };
     case "HANDOFF_TO_AGENT":
@@ -144,13 +190,12 @@ export function branchSummary(b: Branch) {
   return `${op} “${v}”`;
 }
 
-/** Edge etiketi: koşul dalının özeti ya da varsayılan çıkış. */
+/** Bağlantı etiketi: hangi cevaptan ya da koşul dalından çıktığı. */
 export function edgeLabel(nodes: FlowNode[], source: string, handle?: string | null) {
   if (!handle) return undefined;
-  if (handle === DEFAULT_HANDLE) return "Diğer";
   const n = nodes.find((x) => x.id === source);
-  const b = n ? branchesOf(n.data).find((x) => x.handle === handle) : undefined;
-  return b ? branchSummary(b) : handle;
+  const exit = n ? exitsOf(n)?.find((x) => x.handle === handle) : undefined;
+  return exit ? exit.text : handle;
 }
 
 type RawGraph = { nodes?: unknown; edges?: unknown };
@@ -162,11 +207,13 @@ export function fromGraph(raw: RawGraph | null | undefined): { nodes: FlowNode[]
     position: (n.position as { x: number; y: number }) ?? { x: 0, y: i * 140 },
     data: { ...((n.data as NodeData) ?? {}) },
   }));
+  const waiting = new Set(nodes.filter((n) => WAITING.includes(n.type)).map((n) => n.id));
   const edges: FlowEdge[] = (Array.isArray(raw?.edges) ? raw.edges : []).map((e: Record<string, unknown>, i) => ({
     id: String(e.id ?? `e${i}`),
     source: String(e.source),
     target: String(e.target),
-    sourceHandle: (e.sourceHandle as string | undefined) ?? null,
+    // Eski biçim: sorudan çıkan tek bağlantı tüm cevapları taşır → "Diğer" çıkışına oturur.
+    sourceHandle: (e.sourceHandle as string | undefined) ?? (waiting.has(String(e.source)) ? DEFAULT_HANDLE : null),
   }));
   return { nodes, edges: decorate(nodes, edges) };
 }
@@ -198,18 +245,6 @@ export function nextId(prefix: string, taken: Iterable<string>) {
   let i = 1;
   while (set.has(`${prefix}${i}`)) i++;
   return `${prefix}${i}`;
-}
-
-/** Yeni akış için başlangıç grafiği: tetikleyici → karşılama metni. */
-export function starterGraph(keywords: string[] = []) {
-  const label = keywords.length ? `“${keywords.slice(0, 3).join("”, “")}” yazılınca` : "Anahtar kelime geldiğinde";
-  return {
-    nodes: [
-      { id: "t1", type: "TRIGGER", position: { x: 0, y: 0 }, data: { label } },
-      { id: "s1", type: "SEND_TEXT", position: { x: 0, y: 160 }, data: { label: "Karşılama", text: "Merhaba {{uye_adi}}," } },
-    ],
-    edges: [{ id: "e1", source: "t1", target: "s1" }],
-  };
 }
 
 /** Akıştaki tüm save_to anahtarları: koşul konusu önerileri için. */
@@ -297,6 +332,6 @@ export function autoLayout(nodes: FlowNode[], edges: FlowEdge[]): FlowNode[] {
   const rows = new Map<number, string[]>();
   for (const id of order) rows.set(depth.get(id)!, [...(rows.get(depth.get(id)!) ?? []), id]);
   const pos = new Map<string, { x: number; y: number }>();
-  for (const [d, ids] of rows) ids.forEach((id, i) => pos.set(id, { x: (i - (ids.length - 1) / 2) * 300, y: d * 190 }));
+  for (const [d, ids] of rows) ids.forEach((id, i) => pos.set(id, { x: (i - (ids.length - 1) / 2) * 300, y: d * 210 }));
   return nodes.map((n) => ({ ...n, position: pos.get(n.id) ?? n.position }));
 }

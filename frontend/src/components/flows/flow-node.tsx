@@ -17,10 +17,8 @@ import {
 import { createContext, useContext } from "react";
 import { cn } from "@/lib/utils";
 import {
-  type ButtonDef,
-  branchesOf,
-  branchSummary,
   DEFAULT_HANDLE,
+  exitsOf,
   FALLBACK_LABELS,
   FAMILY,
   type FlowNode,
@@ -54,14 +52,14 @@ export const CanvasContext = createContext<{
 const handleCls = "!size-2.5 !border-2 !border-surface !bg-ink-3";
 
 export function FlowNodeCard({ id, type, data, selected }: NodeProps<FlowNode>) {
-  const { trigger, labels, problems } = useContext(CanvasContext);
+  const { trigger, problems } = useContext(CanvasContext);
   const t = type as NodeType;
   const Icon = ICONS[t] ?? Zap;
   const fam = FAMILY[t];
   const text = preview({ id, type: t, data, position: { x: 0, y: 0 } }, trigger);
   const problem = problems[id];
-  const branches = t === "CONDITION" ? branchesOf(data) : [];
-  const buttons = t === "SEND_INTERACTIVE_BUTTONS" && Array.isArray(data.buttons) ? (data.buttons as ButtonDef[]) : [];
+  const exits = exitsOf({ id, type: t, data, position: { x: 0, y: 0 } });
+  const kind = FALLBACK_LABELS[t];
 
   return (
     <div
@@ -75,7 +73,7 @@ export function FlowNodeCard({ id, type, data, selected }: NodeProps<FlowNode>) 
       {t !== "TRIGGER" ? <Handle type="target" position={Position.Top} className={handleCls} /> : null}
       <div className="flex items-center gap-2 px-3 pt-2.5">
         <Icon className="size-3.5 shrink-0 text-ink-2" aria-hidden />
-        <span className="truncate text-[11.5px] font-medium text-ink-3">{labels[t] ?? FALLBACK_LABELS[t]}</span>
+        <span className="truncate text-[11.5px] font-medium text-ink-3">{kind}</span>
         {WAITING.includes(t) ? (
           <span className="ml-auto shrink-0 rounded-full bg-compass-wash px-1 text-[10.5px] font-medium text-compass-ink">
             yanıt bekler
@@ -95,39 +93,30 @@ export function FlowNodeCard({ id, type, data, selected }: NodeProps<FlowNode>) 
       </div>
       <div className="px-3 pt-0.5 pb-2.5">
         <div className="truncate font-cond text-[15px] leading-snug font-bold text-ink">
-          {data.label || labels[t] || FALLBACK_LABELS[t]}
+          {data.label || kind}
         </div>
         {text ? <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-snug text-ink-2">{text}</p> : null}
-        {buttons.length ? (
-          <div className="mt-2 flex flex-wrap gap-1">
-            {buttons.map((b) => (
-              <span key={b.id} className="rounded-full border border-compass/40 px-2 text-[11.5px] text-compass-ink">
-                {b.title}
-              </span>
-            ))}
-          </div>
-        ) : null}
       </div>
 
-      {t === "CONDITION" ? (
+      {exits ? (
         <div className="flex border-t border-rule-2">
-          {[...branches.map((b) => ({ h: b.handle, text: branchSummary(b) })), { h: DEFAULT_HANDLE, text: "Diğer" }].map(
-            (b) => (
-              <div
-                key={b.h}
-                className="relative min-w-0 flex-1 border-r border-rule-2 px-1.5 pt-1 pb-2.5 text-center last:border-r-0"
-                title={b.text}
-              >
-                <span className="block truncate text-[11px] text-ink-2">{b.text}</span>
-                <Handle
-                  type="source"
-                  id={b.h}
-                  position={Position.Bottom}
-                  className={cn(handleCls, b.h === DEFAULT_HANDLE ? "!bg-ink-3" : "!bg-warn")}
-                />
-              </div>
-            ),
-          )}
+          {exits.map((x) => (
+            <div
+              key={x.handle}
+              className="relative min-w-0 flex-1 border-r border-rule-2 px-1.5 pt-1 pb-2.5 text-center last:border-r-0"
+              title={x.handle === DEFAULT_HANDLE && WAITING.includes(t) ? "Ayrı çıkış verilmeyen cevaplar buradan devam eder" : x.text}
+            >
+              <span className={cn("block truncate text-[11px]", x.handle === DEFAULT_HANDLE ? "text-ink-3" : "font-semibold text-ink")}>
+                {x.text}
+              </span>
+              <Handle
+                type="source"
+                id={x.handle}
+                position={Position.Bottom}
+                className={cn(handleCls, x.handle === DEFAULT_HANDLE ? "!bg-ink-3" : "!bg-compass")}
+              />
+            </div>
+          ))}
         </div>
       ) : TERMINAL.includes(t) ? null : (
         <Handle type="source" position={Position.Bottom} className={cn(handleCls, "!bg-compass")} />

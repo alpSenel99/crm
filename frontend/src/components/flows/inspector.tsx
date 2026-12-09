@@ -9,18 +9,21 @@ import { MEMBERSHIP } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 import {
   type Branch,
-  type ButtonDef,
   contextKeys,
+  defaultData,
   DYNAMIC_LABEL,
   FALLBACK_LABELS,
   FIELD_LABEL,
   type FlowNode,
+  MAX_BUTTONS,
+  MAX_ROWS,
   type NodeData,
   type NodeType,
   nextId,
   OPERATOR_LABEL,
-  type RowDef,
-  type SectionDef,
+  type Option,
+  optionsOf,
+  questionShape,
   TARGET_LABEL,
   type TriggerConfig,
 } from "./model";
@@ -44,6 +47,8 @@ type Props = {
   onTrigger: (t: TriggerConfig) => void;
   onDelete: () => void;
   onRenameHandle: (from: string, to: string | null) => void;
+  /** Kutunun motordaki tipini değiştirir (soru: düğme ↔ liste, kaydet: etiket ↔ üye bilgisi). */
+  onType: (type: NodeType, data: NodeData) => void;
 };
 
 const MAX = { text: 4096, body: 1024, button: 20, row: 24, desc: 72, header: 60, footer: 60 };
@@ -60,10 +65,10 @@ const str = (v: unknown) => (typeof v === "string" ? v : "");
 const arr = (v: unknown) => (Array.isArray(v) ? (v as string[]) : []);
 
 export function Inspector(props: Props) {
-  const { node, meta, readOnly, onData, onDelete } = props;
+  const { node, readOnly, onData, onDelete } = props;
   const t = node.type as NodeType;
   const d = node.data;
-  const typeLabel = meta?.types.find((x) => x.type === t)?.label ?? FALLBACK_LABELS[t];
+  const typeLabel = FALLBACK_LABELS[t];
 
   return (
     <div className="flex flex-col gap-4">
@@ -96,15 +101,24 @@ function Body(props: Props) {
     case "SEND_TEXT":
       return <TextFields {...props} />;
     case "SEND_INTERACTIVE_BUTTONS":
-      return <ButtonsFields {...props} />;
     case "SEND_LIST_MENU":
-      return <ListFields {...props} />;
+      return <QuestionFields {...props} />;
     case "CONDITION":
       return <ConditionFields {...props} />;
     case "UPDATE_MEMBER_FIELD":
-      return <UpdateFields {...props} />;
+      return (
+        <>
+          <RecordSwitch {...props} />
+          <UpdateFields {...props} />
+        </>
+      );
     case "ADD_TAG":
-      return <TagFields {...props} />;
+      return (
+        <>
+          <RecordSwitch {...props} />
+          <TagFields {...props} />
+        </>
+      );
     case "NOTIFY_ADMIN":
       return <NotifyFields {...props} />;
     case "HANDOFF_TO_AGENT":
@@ -183,156 +197,164 @@ function SaveTo({ node, onData }: Props) {
   );
 }
 
-function BodyFields({ node, onData, withHeader }: Props & { withHeader?: boolean }) {
-  const body = str(node.data.body);
-  return (
-    <>
-      {withHeader ? (
-        <Field label="Başlık (isteğe bağlı)">
-          <Input value={str(node.data.header)} maxLength={MAX.header} onChange={(e) => onData({ header: e.target.value || undefined })} />
-        </Field>
-      ) : null}
-      <Field label={<span className="flex justify-between">Soru metni <Count value={body} max={MAX.body} /></span>}>
-        <Textarea rows={4} value={body} onChange={(e) => onData({ body: e.target.value })} />
-      </Field>
-      {withHeader ? (
-        <Field label="Alt not (isteğe bağlı)">
-          <Input value={str(node.data.footer)} maxLength={MAX.footer} onChange={(e) => onData({ footer: e.target.value || undefined })} />
-        </Field>
-      ) : null}
-    </>
-  );
-}
-
-function ButtonsFields(props: Props) {
-  const { node, onData } = props;
-  const buttons = (Array.isArray(node.data.buttons) ? node.data.buttons : []) as ButtonDef[];
-  const set = (b: ButtonDef[]) => onData({ buttons: b });
-  return (
-    <>
-      <BodyFields {...props} withHeader />
-      <div className="flex flex-col gap-2">
-        <span className="text-[13px] font-medium text-ink-2">Butonlar (en fazla 3)</span>
-        {buttons.map((b, i) => (
-          <div key={i} className="flex items-center gap-1.5">
-            <Input
-              className="w-[38%] font-mono text-[12.5px]"
-              aria-label="Buton kimliği"
-              value={b.id}
-              onChange={(e) => set(buttons.map((x, j) => (j === i ? { ...x, id: e.target.value.replace(/\s/g, "_") } : x)))}
-            />
-            <Input
-              aria-label="Buton başlığı"
-              value={b.title}
-              aria-invalid={b.title.length > MAX.button || undefined}
-              onChange={(e) => set(buttons.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))}
-            />
-            <Button size="icon" variant="ghost" aria-label="Butonu kaldır" onClick={() => set(buttons.filter((_, j) => j !== i))}>
-              <X />
-            </Button>
-          </div>
-        ))}
-        {buttons.length < 3 ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="self-start"
-            onClick={() => set([...buttons, { id: nextId("buton_", buttons.map((b) => b.id)), title: "" }])}
-          >
-            <Plus /> Buton ekle
-          </Button>
-        ) : null}
-        <p className="text-[12.5px] text-ink-3">Kimlik koşullarda karşılaştırılır; başlık en fazla 20 karakter.</p>
-      </div>
-      <SaveTo {...props} />
-    </>
-  );
-}
-
-function ListFields(props: Props) {
-  const { node, meta, onData } = props;
+function QuestionFields(props: Props) {
+  const { node, meta, onData, onType, onRenameHandle } = props;
   const d = node.data;
   const dynamic = str(d.dynamic_rows);
-  const sections = (Array.isArray(d.sections) ? d.sections : []) as SectionDef[];
-  const rows = sections.flatMap((s) => s.rows ?? []);
-  const setRows = (r: RowDef[]) => onData({ sections: [{ title: sections[0]?.title ?? "", rows: r }] });
+  const options = optionsOf(d);
+  const asList = node.type === "SEND_LIST_MENU";
+  const titleMax = options.length <= MAX_BUTTONS ? MAX.button : MAX.row;
+  const body = str(d.body);
+  const setOptions = (opts: Option[]) => {
+    const next = questionShape(d, opts);
+    onType(next.type, next.data);
+  };
+  const setSource = (src: string) => {
+    if (src) {
+      const rest = { ...d };
+      delete rest.buttons;
+      delete rest.sections;
+      onType("SEND_LIST_MENU", { ...rest, button: str(d.button) || "Seçin", dynamic_rows: src });
+    } else {
+      const rest = { ...d };
+      delete rest.dynamic_rows;
+      const next = questionShape(rest, [
+        { id: "evet", title: "Evet" },
+        { id: "hayir", title: "Hayır" },
+      ]);
+      onType(next.type, next.data);
+    }
+  };
+
   return (
     <>
-      <BodyFields {...props} />
-      <Field label={<span className="flex justify-between">Liste butonu <Count value={str(d.button)} max={MAX.button} /></span>}>
-        <Input value={str(d.button)} onChange={(e) => onData({ button: e.target.value })} />
+      <Field label={<span className="flex justify-between">Soru <Count value={body} max={MAX.body} /></span>}>
+        <Textarea rows={4} value={body} placeholder="Örn. Toplantımıza katılabilecek misiniz?" onChange={(e) => onData({ body: e.target.value })} />
       </Field>
-      <Field label="Seçenek kaynağı">
-        <Select
-          value={dynamic}
-          onChange={(e) => onData({ dynamic_rows: e.target.value || undefined, sections: e.target.value ? undefined : sections })}
-        >
-          <option value="">Elle girilen satırlar</option>
-          {(meta?.dynamic_row_sources ?? Object.keys(DYNAMIC_LABEL)).map((s) => (
-            <option key={s} value={s}>
-              {DYNAMIC_LABEL[s] ?? s}
+
+      <Field label="Cevaplar">
+        <Select value={dynamic} onChange={(e) => setSource(e.target.value)}>
+          <option value="">Cevapları ben yazacağım</option>
+          {(meta?.dynamic_row_sources ?? Object.keys(DYNAMIC_LABEL)).map((src) => (
+            <option key={src} value={src}>
+              {DYNAMIC_LABEL[src] ?? src} (otomatik liste)
             </option>
           ))}
         </Select>
       </Field>
+
       {dynamic ? (
         <p className="text-[12.5px] text-ink-3">
-          Satırlar gönderim anında veritabanından oluşturulur; 10&apos;dan fazla seçenek sayfalanır. Seçilen kaydın kimliği saklanır.
+          Seçenekler gönderim anında hazırlanır; 10&apos;dan fazlası sayfalara bölünür. Üye seçim yapınca akış &quot;Seçim yapılınca&quot;
+          çıkışından devam eder.
         </p>
       ) : (
-        <div className="flex flex-col gap-2">
-          <Field label="Bölüm başlığı (isteğe bağlı)">
-            <Input
-              value={sections[0]?.title ?? ""}
-              maxLength={24}
-              onChange={(e) => onData({ sections: [{ title: e.target.value, rows }] })}
-            />
-          </Field>
-          <span className="text-[13px] font-medium text-ink-2">Satırlar (1–10)</span>
-          {rows.map((r, i) => (
-            <div key={i} className="flex flex-col gap-1 rounded-[10px] border border-rule-2 p-2">
-              <div className="flex items-center gap-1.5">
-                <Input
-                  className="w-[36%] font-mono text-[12.5px]"
-                  aria-label="Satır kimliği"
-                  value={r.id}
-                  onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, id: e.target.value.replace(/\s/g, "_") } : x)))}
-                />
-                <Input
-                  aria-label="Satır başlığı"
-                  value={r.title}
-                  aria-invalid={r.title.length > MAX.row || undefined}
-                  onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))}
-                />
-                <Button size="icon" variant="ghost" aria-label="Satırı kaldır" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
-                  <X />
-                </Button>
-              </div>
+        <div className="flex flex-col gap-1.5">
+          {options.map((o, i) => (
+            <div key={o.id} className="flex items-center gap-1.5">
               <Input
-                aria-label="Satır açıklaması"
-                placeholder="Açıklama (isteğe bağlı)"
-                value={r.description ?? ""}
-                maxLength={MAX.desc}
-                onChange={(e) =>
-                  setRows(rows.map((x, j) => (j === i ? { ...x, description: e.target.value || undefined } : x)))
-                }
+                aria-label={`${i + 1}. cevap`}
+                value={o.title}
+                placeholder={`${i + 1}. cevap`}
+                aria-invalid={o.title.length > titleMax || undefined}
+                onChange={(e) => setOptions(options.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))}
               />
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label="Cevabı kaldır"
+                disabled={options.length <= 1}
+                onClick={() => {
+                  onRenameHandle(o.id, null);
+                  setOptions(options.filter((_, j) => j !== i));
+                }}
+              >
+                <X />
+              </Button>
             </div>
           ))}
-          {rows.length < 10 ? (
+          {options.length < MAX_ROWS ? (
             <Button
               size="sm"
               variant="ghost"
               className="self-start"
-              onClick={() => setRows([...rows, { id: nextId("secenek_", rows.map((r) => r.id)), title: "" }])}
+              onClick={() => setOptions([...options, { id: nextId("cevap_", options.map((o) => o.id)), title: "" }])}
             >
-              <Plus /> Satır ekle
+              <Plus /> Cevap ekle
             </Button>
           ) : null}
+          <p className="text-[12.5px] text-ink-3">
+            {asList
+              ? `3'ten fazla cevap olduğu için üyeye liste olarak gider. Her cevap en fazla ${MAX.row} karakter.`
+              : `Üyeye düğme olarak gider; her düğme en fazla ${MAX.button} karakter. 3'ten fazla cevap eklerseniz kendiliğinden listeye döner.`}
+          </p>
         </div>
       )}
-      <SaveTo {...props} />
+
+      {asList ? (
+        <Field label={<span className="flex justify-between">Liste düğmesinin yazısı <Count value={str(d.button)} max={MAX.button} /></span>}>
+          <Input value={str(d.button)} onChange={(e) => onData({ button: e.target.value })} />
+        </Field>
+      ) : null}
+
+      <p className="rounded-[10px] border border-rule bg-paper-2 px-3 py-2 text-[12.5px] leading-relaxed text-ink-2">
+        Kutunun altında her cevabın kendi noktası var. Oradan sürükleyip o cevap gelince ne olacağını bağlayın. Bağlamadığınız cevaplar
+        &quot;Diğer&quot; noktasından devam eder.
+      </p>
+
+      <details className="group rounded-[10px] border border-rule">
+        <summary className="cursor-pointer px-3 py-2 text-[13px] font-semibold text-ink-2">Gelişmiş</summary>
+        <div className="flex flex-col gap-3 border-t border-rule px-3 py-3">
+          {!asList ? (
+            <>
+              <Field label="Başlık (isteğe bağlı)">
+                <Input value={str(d.header)} maxLength={MAX.header} onChange={(e) => onData({ header: e.target.value || undefined })} />
+              </Field>
+              <Field label="Alt not (isteğe bağlı)">
+                <Input value={str(d.footer)} maxLength={MAX.footer} onChange={(e) => onData({ footer: e.target.value || undefined })} />
+              </Field>
+            </>
+          ) : null}
+          <SaveTo {...props} />
+          {!dynamic && options.length ? (
+            <p className="text-[12px] text-ink-3">
+              Koşullarda kullanılan cevap kimlikleri: <span className="font-mono">{options.map((o) => o.id).join(", ")}</span>
+            </p>
+          ) : null}
+        </div>
+      </details>
     </>
+  );
+}
+
+const RECORD_KINDS: { type: NodeType; label: string }[] = [
+  { type: "ADD_TAG", label: "Etiket ve katılım" },
+  { type: "UPDATE_MEMBER_FIELD", label: "Üye bilgisi" },
+];
+
+/** Kaydet kutusu: etiketlemek mi, üyenin bir bilgisini değiştirmek mi? */
+function RecordSwitch({ node, onType }: Props) {
+  return (
+    <div role="radiogroup" aria-label="Neyi kaydedelim?" className="grid grid-cols-2 gap-1 rounded-[10px] bg-paper-3 p-1">
+      {RECORD_KINDS.map((k) => {
+        const on = node.type === k.type;
+        return (
+          <button
+            key={k.type}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => !on && onType(k.type, { ...defaultData(k.type), label: node.data.label })}
+            className={cn(
+              "rounded-[8px] px-2 py-1.5 text-[13px] font-semibold",
+              on ? "bg-surface text-ink shadow-[0_1px_2px_oklch(20%_0_0/0.08)]" : "text-ink-3 hover:text-ink",
+            )}
+          >
+            {k.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

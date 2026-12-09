@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
 from app.flows.engine import _compare, normalize
-from app.flows.graph import validate_graph
+from app.flows.graph import Graph, validate_graph
 from app.models import (
     AuditLog,
     CampaignRecipient,
@@ -106,6 +106,47 @@ def test_graph_validation_rules():
     errors, _ = validate_graph(bad)
     joined = " ".join(errors)
     assert "TRIGGER" in joined and "20" in joined and "'yok'" in joined and "phone" in joined and "UNKNOWN" in joined
+
+
+def test_graph_answer_exits():
+    def graph(edges, data=None):
+        return {
+            "nodes": [
+                {"id": "t", "type": "TRIGGER", "data": {}},
+                {
+                    "id": "q",
+                    "type": "SEND_INTERACTIVE_BUTTONS",
+                    "data": data
+                    or {
+                        "body": "Gelir misiniz?",
+                        "buttons": [{"id": "e", "title": "Evet"}, {"id": "h", "title": "Hayır"}],
+                    },
+                },
+                {"id": "a", "type": "SEND_TEXT", "data": {"text": "Görüşmek üzere"}},
+                {"id": "b", "type": "END", "data": {}},
+            ],
+            "edges": [{"id": "0", "source": "t", "target": "q"}, *edges],
+        }
+
+    per_answer = [
+        {"id": "1", "source": "q", "sourceHandle": "e", "target": "a"},
+        {"id": "2", "source": "q", "sourceHandle": "default", "target": "b"},
+    ]
+    assert validate_graph(graph(per_answer))[0] == []
+    assert validate_graph(graph([{"id": "1", "source": "q", "target": "a"}]))[0] == []  # eski biçim: tek bağlantı
+
+    mixed = [{"id": "1", "source": "q", "target": "a"}, {"id": "2", "source": "q", "sourceHandle": "e", "target": "b"}]
+    assert any("tek bağlantı" in e for e in validate_graph(graph(mixed))[0])
+    unknown = [{"id": "1", "source": "q", "sourceHandle": "yok", "target": "a"}]
+    assert any("'yok'" in e for e in validate_graph(graph(unknown))[0])
+    dynamic = {"body": "İlçe?", "button": "Seç", "dynamic_rows": "provinces"}
+    g = graph([{"id": "1", "source": "q", "sourceHandle": "34", "target": "a"}], dynamic)
+    g["nodes"][1]["type"] = "SEND_LIST_MENU"
+    assert any("otomatik listede" in e for e in validate_graph(g)[0])
+
+    parsed = Graph.parse(graph(per_answer))
+    assert parsed.next_after_reply("q", "e") == "a" and parsed.next_after_reply("q", "h") == "b"
+    assert Graph.parse(graph([{"id": "1", "source": "q", "target": "a"}])).next_after_reply("q", "h") == "a"
 
 
 def test_normalize_and_compare():
@@ -577,6 +618,41 @@ async def test_event_invite_button_records_attendance(client, db, ctx, flows, mo
     assert "etkinlik_katilamiyor" in member.tags and "etkinlik_katilacak" not in member.tags
 
 
+async def test_flow_branches_directly_on_answer(client, db, ctx, flows, mock_client):
+    h = auth(ctx["tokens"]["super"])
+    graph = {
+        "nodes": [
+            {"id": "t", "type": "TRIGGER", "data": {}},
+            {
+                "id": "q",
+                "type": "SEND_INTERACTIVE_BUTTONS",
+                "data": {
+                    "body": "Toplantıya gelecek misiniz?",
+                    "buttons": [{"id": "e", "title": "Evet"}, {"id": "h", "title": "Hayır"}],
+                },
+            },
+            {"id": "a", "type": "SEND_TEXT", "data": {"text": "Sizi bekliyoruz"}},
+            {"id": "b", "type": "SEND_TEXT", "data": {"text": "Bir dahaki sefere"}},
+        ],
+        "edges": [
+            {"id": "0", "source": "t", "target": "q"},
+            {"id": "1", "source": "q", "sourceHandle": "e", "target": "a"},
+            {"id": "2", "source": "q", "sourceHandle": "h", "target": "b"},
+        ],
+    }
+    body = {"name": "Dallanma", "priority": 70, "trigger_config": {"keywords": ["teyit"]}, "draft_graph": graph}
+    fid = (await client.post("/api/v1/flows", json=body, headers=h)).json()["id"]
+    assert (await client.post(f"/api/v1/flows/{fid}/publish", headers=h)).status_code == 200
+    await client.post(f"/api/v1/flows/{fid}/active", json={"active": True}, headers=h)
+
+    for reply_id, title, expected in (("e", "Evet", "Sizi bekliyoruz"), ("h", "Hayır", "Bir dahaki sefere")):
+        phone = rand_phone()
+        await inbound(client, phone, text="teyit")
+        await inbound(client, phone, kind="button_reply", reply_id=reply_id, reply_title=title)
+        assert mock_client.sent[-1]["text"]["body"] == expected
+        assert (await latest_run(db, phone)).status == FlowRunStatus.COMPLETED
+
+
 async def test_flow_management_api(client, db, ctx, flows):
     tk = ctx["tokens"]
     h = auth(tk["super"])
@@ -761,6 +837,8 @@ async def test_inbox_member_filter_includes_resolved(client, db, ctx):
 async def test_audit_log_includes_actor_name(client, ctx):
     tk = ctx["tokens"]
     await create_member(client, tk["super"], district_id=ctx["kadikoy"].id, opt_in_status=True, consent_note="F")
-    r = await client.get("/api/v1/audit-logs", params={"action": "member.create", "limit": 5}, headers=auth(tk["super"]))
+    r = await client.get(
+        "/api/v1/audit-logs", params={"action": "member.create", "limit": 5}, headers=auth(tk["super"])
+    )
     assert r.status_code == 200, r.text
     assert r.json()["items"][0]["actor_name"]

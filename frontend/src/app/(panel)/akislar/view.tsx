@@ -6,16 +6,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { emptyTrigger, starterGraph } from "@/components/flows/model";
+import { emptyTrigger, toGraph } from "@/components/flows/model";
+import { RECIPES } from "@/components/flows/recipes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
-import { Field, Input, Textarea } from "@/components/ui/field";
+import { Field, Input } from "@/components/ui/field";
 import { Empty, ErrorNote, PageHeader, Spinner } from "@/components/ui/page";
 import { Table, Td, Th, Tr } from "@/components/ui/table";
 import { api, type Schemas, unwrap } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { fmtDateTime } from "@/lib/utils";
+import { cn, fmtDateTime } from "@/lib/utils";
 
 type Flow = Schemas["FlowOut"];
 
@@ -116,34 +117,50 @@ export function FlowsPage() {
 
 function CreateDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const router = useRouter();
-  const [name, setName] = useState("");
-  const [words, setWords] = useState("");
-  const [description, setDescription] = useState("");
+  const [recipeKey, setRecipeKey] = useState(RECIPES[0].key);
+  const recipe = RECIPES.find((r) => r.key === recipeKey) ?? RECIPES[0];
+  const [name, setName] = useState(RECIPES[0].name);
+  const [words, setWords] = useState(RECIPES[0].keywords.join(", "));
   const [priority, setPriority] = useState(100);
   // Virgülle ayrılmış kelimeler; büyük/küçük harf ve Türkçe karakter farkını backend zaten yok sayar.
   const keywords = [...new Set(words.split(",").map((w) => w.trim()).filter(Boolean))];
+
+  const pick = (key: string) => {
+    const r = RECIPES.find((x) => x.key === key) ?? RECIPES[0];
+    setRecipeKey(r.key);
+    setName(r.name);
+    setWords(r.keywords.join(", "));
+  };
+
   const create = useMutation({
-    mutationFn: () =>
-      unwrap(
+    mutationFn: () => {
+      const g = recipe.build(keywords);
+      return unwrap(
         api.POST("/api/v1/flows", {
           body: {
             name,
-            description: description || null,
+            description: recipe.description || null,
             priority,
             trigger_config: { ...emptyTrigger(), keywords },
-            draft_graph: starterGraph(keywords),
+            draft_graph: toGraph(g.nodes, g.edges),
           },
         }),
-      ),
+      );
+    },
     onSuccess: (f) => {
-      toast.success("Akış oluşturuldu");
+      toast.success("Akış oluşturuldu; metinleri düzenleyip yayınlayın");
       router.push(`/akislar/${f.id}`);
     },
     onError: (e) => toast.error(e.message),
   });
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title="Yeni akış" description="Akış taslak ve pasif olarak oluşturulur; yayınlayıp etkinleştirene kadar üyelere ulaşmaz.">
+      <DialogContent
+        title="Yeni akış"
+        description="Hazır bir akışla başlayın; metinleri sonra editörde değiştirirsiniz. Yayınlayıp etkinleştirene kadar üyelere ulaşmaz."
+        className="w-[min(680px,calc(100vw-2rem))]"
+      >
         <form
           className="flex flex-col gap-4"
           onSubmit={(e) => {
@@ -151,13 +168,35 @@ function CreateDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v:
             create.mutate();
           }}
         >
+          <div role="radiogroup" aria-label="Nasıl başlayalım?" className="grid gap-2 sm:grid-cols-2">
+            {RECIPES.map((r) => {
+              const on = r.key === recipeKey;
+              return (
+                <button
+                  key={r.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => pick(r.key)}
+                  className={cn(
+                    "rounded-[12px] border px-3.5 py-3 text-left transition-colors",
+                    on ? "border-compass bg-compass-wash/60 ring-1 ring-compass" : "border-rule bg-surface hover:border-ink-3",
+                  )}
+                >
+                  <span className="block font-cond text-[15.5px] font-bold text-ink">{r.title}</span>
+                  <span className="mt-0.5 block text-[13px] leading-snug text-ink-2">{r.summary}</span>
+                </button>
+              );
+            })}
+          </div>
+
           <Field label="Akış adı" htmlFor="nf-name">
             <Input id="nf-name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Örn. Etkinlik bilgi hattı" />
           </Field>
           <Field
             label="Hangi mesajla başlasın?"
             htmlFor="nf-words"
-            hint="Üye bu kelimelerden birini yazınca akış başlar. Birden fazlaysa virgülle ayırın. Sonradan editörde değiştirebilir, şablon butonu da ekleyebilirsiniz."
+            hint="Üye bu kelimelerden birini yazınca akış başlar. Birden fazlaysa virgülle ayırın."
           >
             <Input
               id="nf-words"
@@ -167,12 +206,14 @@ function CreateDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v:
               placeholder="Örn. etkinlik, program, toplantı"
             />
           </Field>
-          <Field label="Açıklama">
-            <Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
-          </Field>
-          <Field label="Öncelik" hint="Küçük sayı önce değerlendirilir. 0–9 sistem akışlarına ayrılmıştır.">
-            <Input type="number" min={10} max={1000} value={priority} onChange={(e) => setPriority(Number(e.target.value))} />
-          </Field>
+          <details className="group">
+            <summary className="cursor-pointer text-[13px] text-ink-3 hover:text-ink">Gelişmiş</summary>
+            <div className="mt-3">
+              <Field label="Öncelik" hint="Aynı mesaj iki akışı başlatabiliyorsa küçük sayılı olan çalışır. 0–9 sistem akışlarına ayrılmıştır.">
+                <Input type="number" min={10} max={1000} value={priority} onChange={(e) => setPriority(Number(e.target.value))} />
+              </Field>
+            </div>
+          </details>
           <DialogFooter className="mt-1">
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
               Vazgeç

@@ -263,7 +263,7 @@ class Engine:
         run.context = ctx
         run.status = FlowRunStatus.RUNNING
         run.expires_at = self.now + timedelta(hours=self.s.flow_run_ttl_hours)
-        await self._advance(run, g, member, conv, g.next_id(node["id"]), {"id": cid, "text": title})
+        await self._advance(run, g, member, conv, g.next_after_reply(node["id"], cid), {"id": cid, "text": title})
         return run
 
     @staticmethod

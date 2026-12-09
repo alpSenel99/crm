@@ -15,7 +15,7 @@ import {
   useNodesState,
   useReactFlow,
 } from "@xyflow/react";
-import { AlertTriangle, ArrowLeft, CheckCircle2, LayoutGrid, Lock, Trash2, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronRight, LayoutGrid, Lock, Trash2, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
@@ -24,9 +24,9 @@ import { CanvasContext, ICONS, nodeTypes } from "@/components/flows/flow-node";
 import { Inspector, type NodeTypesMeta } from "@/components/flows/inspector";
 import {
   autoLayout,
+  DEFAULT_HANDLE,
   decorate,
   defaultData,
-  FALLBACK_LABELS,
   FAMILY,
   type FlowEdge,
   type FlowNode,
@@ -38,6 +38,7 @@ import {
   toGraph,
   toTrigger,
   type TriggerConfig,
+  WAITING,
 } from "@/components/flows/model";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,17 +53,16 @@ import { cn, fmtAgo } from "@/lib/utils";
 
 type Flow = Schemas["FlowOut"];
 
-const PALETTE: NodeType[] = [
-  "SEND_TEXT",
-  "SEND_INTERACTIVE_BUTTONS",
-  "SEND_LIST_MENU",
-  "CONDITION",
-  "UPDATE_MEMBER_FIELD",
-  "ADD_TAG",
-  "NOTIFY_ADMIN",
-  "HANDOFF_TO_AGENT",
-  "END",
+/** Sol paletteki kutular. Soru ve Kaydet tek kutu; biçimi (düğme/liste, etiket/üye bilgisi) sağ panelde seçilir. */
+const PALETTE: { type: NodeType; label: string }[] = [
+  { type: "SEND_TEXT", label: "Mesaj gönder" },
+  { type: "SEND_INTERACTIVE_BUTTONS", label: "Soru sor" },
+  { type: "ADD_TAG", label: "Kaydet" },
+  { type: "NOTIFY_ADMIN", label: "Yöneticiye bildir" },
+  { type: "HANDOFF_TO_AGENT", label: "Temsilciye devret" },
+  { type: "END", label: "Bitir" },
 ];
+const ADVANCED: { type: NodeType; label: string }[] = [{ type: "CONDITION", label: "Koşul" }];
 
 export function FlowEditorPage() {
   const { id } = useParams<{ id: string }>();
@@ -91,6 +91,21 @@ export function FlowEditorPage() {
     <ReactFlowProvider>
       <Editor key={flow.data.id} flow={flow.data} meta={meta.data} />
     </ReactFlowProvider>
+  );
+}
+
+function PaletteItem({ type, label, onAdd }: { type: NodeType; label: string; onAdd: (t: NodeType) => void }) {
+  const Icon = ICONS[type];
+  return (
+    <button
+      type="button"
+      onClick={() => onAdd(type)}
+      className="flex items-center gap-2 rounded-[10px] border border-transparent px-2 py-1.5 text-left text-[13px] text-ink hover:border-rule hover:bg-paper"
+    >
+      <span className="h-4 w-[3px] shrink-0 rounded-full" style={{ background: FAMILY[type].accent }} aria-hidden />
+      <Icon className="size-3.5 shrink-0 text-ink-2" aria-hidden />
+      <span className="truncate">{label}</span>
+    </button>
   );
 }
 
@@ -160,6 +175,9 @@ function Editor({ flow, meta }: { flow: Flow; meta: NodeTypesMeta | undefined })
     [setEdges],
   );
 
+  const retype = (type: NodeType, data: NodeData) =>
+    setNodes((ns) => ns.map((n) => (n.id === selectedId ? { ...n, type, data } : n)));
+
   const patchData = (patch: Partial<NodeData>) =>
     setNodes((ns) => ns.map((n) => (n.id === selectedId ? { ...n, data: { ...n.data, ...patch } } : n)));
 
@@ -189,7 +207,9 @@ function Editor({ flow, meta }: { flow: Flow; meta: NodeTypesMeta | undefined })
       !TERMINAL.includes(anchor.type as NodeType) &&
       !edges.some((e) => e.source === anchor.id)
     ) {
-      setEdges((es) => [...es, { id: nextId("e", es.map((e) => e.id)), source: anchor.id, target: id }]);
+      // Sorunun altına eklenen kutu, ayrı çıkış verilmemiş tüm cevapların yoluna ("Diğer") bağlanır.
+      const sourceHandle = WAITING.includes(anchor.type as NodeType) ? DEFAULT_HANDLE : null;
+      setEdges((es) => [...es, { id: nextId("e", es.map((e) => e.id)), source: anchor.id, sourceHandle, target: id }]);
     }
     setSelectedId(id);
   };
@@ -317,22 +337,24 @@ function Editor({ flow, meta }: { flow: Flow; meta: NodeTypesMeta | undefined })
               {selected ? "Seçili düğümün altına ekle" : "Ekranın ortasına ekle"}
             </p>
             <div className="flex flex-col gap-1">
-              {PALETTE.map((t) => {
-                const Icon = ICONS[t];
-                return (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => addNode(t)}
-                    className="flex items-center gap-2 rounded-[10px] border border-transparent px-2 py-1.5 text-left text-[13px] text-ink hover:border-rule hover:bg-paper"
-                  >
-                    <span className="h-4 w-[3px] shrink-0 rounded-full" style={{ background: FAMILY[t].accent }} aria-hidden />
-                    <Icon className="size-3.5 shrink-0 text-ink-2" aria-hidden />
-                    <span className="truncate">{labels[t] ?? FALLBACK_LABELS[t]}</span>
-                  </button>
-                );
-              })}
+              {PALETTE.map((p) => (
+                <PaletteItem key={p.type} type={p.type} label={p.label} onAdd={addNode} />
+              ))}
             </div>
+            <details className="group mt-3">
+              <summary className="flex cursor-pointer list-none items-center gap-1 text-[12px] text-ink-3 hover:text-ink">
+                <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden />
+                Gelişmiş
+              </summary>
+              <div className="mt-1 flex flex-col gap-1">
+                {ADVANCED.map((p) => (
+                  <PaletteItem key={p.type} type={p.type} label={p.label} onAdd={addNode} />
+                ))}
+                <p className="px-2 text-[11.5px] leading-relaxed text-ink-3">
+                  Üye bilgisine ya da önceki cevaplara göre yol ayırmak için. Sorunun cevabına göre ayırmak için gerekmez.
+                </p>
+              </div>
+            </details>
             <p className="mt-4 text-[12px] leading-relaxed text-ink-3">
               Bağlamak için bir düğümün alt noktasından diğerinin üst noktasına sürükleyin. Seçili bağlantıyı Delete tuşuyla silebilirsiniz.
             </p>
@@ -395,6 +417,7 @@ function Editor({ flow, meta }: { flow: Flow; meta: NodeTypesMeta | undefined })
               onTrigger={setTrigger}
               onDelete={removeSelected}
               onRenameHandle={dropHandle}
+              onType={retype}
             />
           ) : (
             <FlowPanel flow={flow} readOnly={readOnly} errors={errors} warnings={warnings} checking={check.isFetching} />

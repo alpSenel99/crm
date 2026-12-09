@@ -99,6 +99,16 @@ class Graph:
         plain = [e for e in edges if not e.get("sourceHandle")] or edges
         return plain[0].get("target") if plain else None
 
+    def next_after_reply(self, node_id: str, choice_id: str) -> str | None:
+        """Soru düğümünden çıkış: önce seçilen cevabın kendi çıkışı, sonra 'diğer' çıkışı, en son düz bağlantı."""
+        edges = self.outgoing.get(node_id, [])
+        for wanted in (choice_id, DEFAULT_HANDLE):
+            match = next((e for e in edges if e.get("sourceHandle") == wanted), None)
+            if match is not None:
+                return match.get("target")
+        plain = [e for e in edges if not e.get("sourceHandle")]
+        return plain[0].get("target") if plain else None
+
 
 def _data(node: dict[str, Any]) -> dict[str, Any]:
     return node.get("data") or {}
@@ -136,6 +146,8 @@ def validate_graph(raw: dict[str, Any] | None) -> tuple[list[str], list[str]]:
         elif ntype in TERMINAL_TYPES:
             if out:
                 errors.append(f"{where}: {NODE_LABELS_TR[ntype]} düğümünden sonra bağlantı olamaz.")
+        elif ntype in WAITING_TYPES:
+            _validate_answer_exits(_data(node), out, where, errors)
         elif len(out) > 1:
             errors.append(f"{where}: bu düğümden yalnızca bir çıkış bağlantısı olabilir.")
         if ntype in WAITING_TYPES and not out:
@@ -169,6 +181,33 @@ def _validate_condition(node: dict, out: list[dict], where: str, errors: list[st
         h = e.get("sourceHandle")
         if h not in handles and h != DEFAULT_HANDLE:
             errors.append(f"{where}: '{h}' çıkışı koşul dallarında tanımlı değil.")
+
+
+def _answer_ids(d: dict[str, Any]) -> set[str] | None:
+    """Sorunun sabit cevap kimlikleri; dinamik listede (il/ilçe) önceden bilinmez → None."""
+    if d.get("dynamic_rows"):
+        return None
+    if d.get("buttons") is not None:
+        return {str(b.get("id")) for b in d.get("buttons") or []}
+    return {str(r.get("id")) for s in d.get("sections") or [] for r in s.get("rows") or []}
+
+
+def _validate_answer_exits(d: dict[str, Any], out: list[dict], where: str, errors: list[str]) -> None:
+    """Soru düğümü: her cevaba ayrı çıkış, bir 'diğer' çıkışı ya da tek düz bağlantı olabilir."""
+    plain = [e for e in out if not e.get("sourceHandle")]
+    handled = [e.get("sourceHandle") for e in out if e.get("sourceHandle")]
+    if len(plain) > 1 or (plain and handled):
+        errors.append(f"{where}: soru düğümünden ya tek bağlantı ya da cevap başına bağlantı çıkabilir.")
+    if len(handled) != len(set(handled)):
+        errors.append(f"{where}: aynı cevaptan birden fazla bağlantı çıkamaz.")
+    ids = _answer_ids(d)
+    for h in handled:
+        if h == DEFAULT_HANDLE:
+            continue
+        if ids is None:
+            errors.append(f"{where}: otomatik listede cevap başına bağlantı kurulamaz; 'Diğer' çıkışını kullanın.")
+        elif h not in ids:
+            errors.append(f"{where}: '{h}' çıkışı sorunun cevapları arasında yok.")
 
 
 def _validate_node(ntype: str, d: dict[str, Any], where: str, errors: list[str]) -> None:
