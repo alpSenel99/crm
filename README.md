@@ -2,8 +2,12 @@
 
 Resmî **Meta WhatsApp Cloud API (v23.0)** tabanlı, self-hosted, Türkçe arayüzlü ve KVKK odaklı üye yönetim platformu.
 
-> Durum: **Faz 1–4 tamamlandı** (altyapı ve RBAC, WhatsApp istemcisi ve üye CRM, kampanya ve karar ağacı motoru, Next.js yönetim paneli).
+> Durum: **Faz 1–5 tamamlandı** (altyapı ve RBAC, WhatsApp istemcisi ve üye CRM, kampanya ve karar ağacı motoru, Next.js yönetim paneli, canlıya hazırlık).
 > Mimari plan: [docs/faz-1-mimari-plan.md](docs/faz-1-mimari-plan.md) · KVKK notları: [docs/kvkk-notlari.md](docs/kvkk-notlari.md)
+
+> **Sadece denemek mi istiyorsunuz?** Paneli kendi Windows bilgisayarınızda adım adım açmak için:
+> **[docs/kendi-bilgisayarinda-calistirma.md](docs/kendi-bilgisayarinda-calistirma.md)**.
+> Gerçek kullanım (sunucu, alan adı, HTTPS): **[docs/canliya-gecis.md](docs/canliya-gecis.md)**.
 
 ## Gereksinimler
 
