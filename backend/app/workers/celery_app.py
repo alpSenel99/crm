@@ -5,6 +5,7 @@ from __future__ import annotations
 from celery import Celery
 
 from app.core.config import get_settings
+from app.core.monitoring import init_monitoring
 
 settings = get_settings()
 
@@ -24,8 +25,13 @@ celery_app.conf.update(
         "kampanya-zamanlayici": {"task": "campaigns.dispatch_scheduled", "schedule": 30.0},
         # Yanıt beklerken süresi dolan karar ağacı oturumlarını kapat
         "akis-suresi-dolanlar": {"task": "flows.expire_runs", "schedule": 600.0},
+        # Kuyruk, Meta hataları, yedek ve bağlantı kontrolü; sorun varsa merkez yöneticilerine bildirim
+        "sistem-sagligi": {"task": "system.health_check", "schedule": 300.0},
     },
 )
+
+
+init_monitoring("worker")
 
 
 @celery_app.task(name="system.ping")

@@ -145,3 +145,41 @@ async def test_role_change_invalidates_existing_access_token(client, db):
     ).scalar_one()
     assert change.before["role"] == "DISTRICT_ADMIN" and change.after["role"] == "PROVINCE_ADMIN"
     assert change.actor_user_id == admin.id
+
+
+async def test_change_own_password_revokes_other_sessions(client, db):
+    kadikoy = await get_district(db, "Kadıköy")
+    user = await make_user(db, UserRole.VOLUNTEER, province_id=34, district_id=kadikoy.id)
+    other = await client.post("/api/v1/auth/login", json={"email": user.email, "password": TEST_PASSWORD})
+    other_cookie = other.cookies[COOKIE]
+    client.cookies.clear()
+    token = await login(client, user.email)
+    client.cookies.clear()
+
+    url, h = "/api/v1/auth/password", auth(token)
+    wrong = await client.post(url, headers=h, json={"current_password": "yanlis", "new_password": "YeniParola-2027"})
+    assert wrong.status_code == 400
+    weak = await client.post(url, headers=h, json={"current_password": TEST_PASSWORD, "new_password": "kisa"})
+    assert weak.status_code == 400
+    ok = await client.post(url, headers=h, json={"current_password": TEST_PASSWORD, "new_password": "YeniParola-2027"})
+    assert ok.status_code == 204 and COOKIE in ok.cookies
+    new_cookie = ok.cookies[COOKIE]
+
+    client.cookies.clear()
+    client.cookies.set(COOKIE, other_cookie)
+    assert (await client.post("/api/v1/auth/refresh")).status_code == 401, "diğer oturum kapanmalı"
+    client.cookies.clear()
+    client.cookies.set(COOKIE, new_cookie)
+    assert (await client.post("/api/v1/auth/refresh")).status_code == 200, "bu tarayıcı devam etmeli"
+    client.cookies.clear()
+
+    bad = await client.post("/api/v1/auth/login", json={"email": user.email, "password": TEST_PASSWORD})
+    assert bad.status_code == 401
+    await login(client, user.email, "YeniParola-2027")
+    client.cookies.clear()
+    logged = (
+        await db.execute(
+            select(AuditLog).where(AuditLog.action == "auth.password_changed", AuditLog.entity_id == str(user.id))
+        )
+    ).scalar_one_or_none()
+    assert logged is not None

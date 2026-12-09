@@ -59,7 +59,7 @@ export function Empty({
 export function ErrorNote({ error, className }: { error: unknown; className?: string }) {
   const message = error instanceof Error ? error.message : "Veriler alınamadı.";
   return (
-    <div className={cn("rounded-[10px] border border-error/30 bg-error-wash px-3 py-2 text-sm text-error", className)}>
+    <div role="alert" className={cn("rounded-[10px] border border-error/30 bg-error-wash px-3 py-2 text-sm text-error", className)}>
       {message}
     </div>
   );

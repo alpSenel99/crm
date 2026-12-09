@@ -1,0 +1,162 @@
+# Canlı kurulum. Geliştirme dosyasından (docker-compose.yml) farkları:
+#  - Dışarıya yalnızca Caddy açılır (80/443, HTTPS kendiliğinden); Postgres, Redis ve arka uç iç ağda kalır
+#  - Kod klasörü bağlanmaz, --reload yok, test araçları imaja girmez, süreçler root olmayan kullanıcıyla çalışır
+#  - Medya dosyaları ve yedekler kalıcı alanlarda; her gün otomatik yedek alınır
+#
+# Çalıştırma (sunucuda, proje klasöründe):
+#   python ops/env_olustur.py --alan-adi panel.ornek.org --eposta it@ornek.org
+#   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+# Ayrıntılar: docs/canliya-gecis.md
+name: parti-crm-prod
+
+x-backend: &backend
+  image: parti-crm-backend:prod
+  build:
+    context: ./backend
+    args:
+      INSTALL_DEV: "false"
+  user: app
+  env_file: .env.production
+  environment:
+    PYTHONUNBUFFERED: "1"
+    APP_ENV: production
+    MEDIA_ROOT: /app/media
+    BACKUP_STATUS_FILE: /backups/son-basarili-yedek
+  volumes:
+    - media:/app/media
+    - ./backups:/backups:ro
+  restart: unless-stopped
+  logging: &logging
+    driver: json-file
+    options:
+      max-size: "20m"
+      max-file: "5"
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:17
+    env_file: .env.production
+    environment:
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    logging: *logging
+
+  migrate:
+    <<: *backend
+    command: ["sh", "-c", "alembic upgrade head && python -m app.seed"]
+    restart: "no"
+
+  backend:
+    <<: *backend
+    # Caddy'den gelen X-Forwarded-For başlığına güvenilir: arka uç yalnızca iç ağdan erişilebilir.
+    command:
+      [
+        "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000",
+        "--workers", "${BACKEND_WORKERS:-2}", "--proxy-headers", "--forwarded-allow-ips", "*",
+      ]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    <<: *backend
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "--loglevel=info", "--concurrency=${WORKER_CONCURRENCY:-4}"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  beat:
+    <<: *backend
+    # Zamanlama durumu kalıcı alanda değil /tmp'de: konteyner yeniden başlayınca sıfırdan hesaplanır
+    command: ["celery", "-A", "app.workers.celery_app", "beat", "--loglevel=info", "--schedule=/tmp/celerybeat-schedule"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        BACKEND_URL: http://backend:8000
+    image: parti-crm-frontend:prod
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN .env.production içinde tanımlanmalı}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL .env.production içinde tanımlanmalı}
+    volumes:
+      - ./ops/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - backend
+    restart: unless-stopped
+    logging: *logging
+
+  backup:
+    build:
+      context: ./ops/backup
+    image: parti-crm-backup:prod
+    env_file: .env.production
+    environment:
+      PGHOST: postgres
+      TZ: Europe/Istanbul
+    volumes:
+      - ./backups:/backups
+      - media:/media
+    # migrate önce başlar ki medya alanı arka uç imajındaki sahiplikle (app kullanıcısı) oluşsun
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  pgdata:
+  redisdata:
+  media:
+  caddy_data:
+  caddy_config:

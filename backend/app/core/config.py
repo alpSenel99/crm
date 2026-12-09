@@ -55,6 +55,11 @@ class Settings(BaseSettings):
     flow_max_steps: int = 30
 
     media_root: str = "media"
+    # Yedek servisinin son başarılı yedek zamanını yazdığı dosya (canlıda /backups/son-basarili-yedek)
+    backup_status_file: str | None = None
+    backup_interval_hours: int = 24
+    # Hata izleme (Sentry ya da GlitchTip); boşsa kapalı
+    sentry_dsn: str | None = None
     import_max_bytes: int = 10 * 1024 * 1024
     import_max_rows: int = 50_000
 
@@ -72,6 +77,8 @@ class Settings(BaseSettings):
         "whatsapp_verify_token",
         "whatsapp_app_id",
         "tunnel_metrics_url",
+        "backup_status_file",
+        "sentry_dsn",
         mode="before",
     )
     @classmethod
@@ -86,6 +93,8 @@ class Settings(BaseSettings):
                 raise ValueError("Production ortamında zayıf/örnek SECRET_KEY kullanılamaz.")
             if not self.field_encryption_key:
                 raise ValueError("Production ortamında FIELD_ENCRYPTION_KEY zorunludur.")
+            if self.seed_demo_data:
+                raise ValueError("Production ortamında SEED_DEMO_DATA=false olmalıdır (demo üyeler yüklenmez).")
             if not self.whatsapp_mock_mode and not (
                 self.whatsapp_app_secret and self.whatsapp_verify_token and self.whatsapp_access_token
             ):

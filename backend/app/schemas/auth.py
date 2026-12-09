@@ -64,3 +64,8 @@ class TotpCodeRequest(BaseModel):
 class TotpDisableRequest(BaseModel):
     password: str
     code: str = Field(min_length=6, max_length=8)
+
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str
+    new_password: str = Field(max_length=200)

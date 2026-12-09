@@ -137,3 +137,20 @@ def expire_flow_runs() -> int:
             return n
 
     return _run_async(go)
+
+
+@celery_app.task(name="system.health_check", ignore_result=True)
+def health_check() -> list[dict[str, Any]]:
+    """Sistem sağlığını kontrol eder, sorun varsa merkez yöneticilerini uyarır (bkz. app.services.health)."""
+    from app.services.health import as_dicts, check_and_alert
+
+    async def go(maker: async_sessionmaker[AsyncSession]) -> list[dict[str, Any]]:
+        s = get_settings()
+        redis = aioredis.from_url(s.redis_url)
+        try:
+            async with maker() as db, httpx.AsyncClient(timeout=10.0) as http:
+                return as_dicts(await check_and_alert(db, redis, s, http))
+        finally:
+            await redis.aclose()
+
+    return _run_async(go)

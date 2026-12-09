@@ -14,6 +14,7 @@ from app.core.security import (
     decode_mfa_challenge_token,
     hash_password,
     needs_rehash,
+    validate_password_strength,
     verify_password,
 )
 from app.models import User
@@ -25,6 +26,7 @@ from app.schemas.auth import (
     MfaLoginRequest,
     MfaRequiredResponse,
     MfaSetupRequiredResponse,
+    PasswordChangeRequest,
     TokenResponse,
     TotpCodeRequest,
     TotpDisableRequest,
@@ -222,3 +224,22 @@ async def totp_disable(body: TotpDisableRequest, db: DB, user: CurrentUser, meta
     await revoke_all_for_user(db, user.id)
     await audit.log(db, actor=user, action="auth.2fa_disabled", entity_type="user", entity_id=user.id, meta=meta)
     await db.commit()
+
+
+@router.post("/password", status_code=204, summary="Kendi parolanı değiştir (diğer oturumlar kapanır)")
+async def change_password(body: PasswordChangeRequest, db: DB, response: Response, user: CurrentUser, meta: Meta):
+    if not verify_password(body.current_password, user.password_hash):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Mevcut parola hatalı.")
+    if body.new_password == body.current_password:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Yeni parola eskisiyle aynı olamaz.")
+    try:
+        validate_password_strength(body.new_password)
+    except ValueError as e:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+    user.password_hash = hash_password(body.new_password)
+    # Parolayı bilen başka biri açık oturum tutuyorsa düşsün; bu tarayıcı yeni bir oturumla devam eder
+    await revoke_all_for_user(db, user.id)
+    raw, _ = await issue_refresh_token(db, user, meta)
+    await audit.log(db, actor=user, action="auth.password_changed", entity_type="user", entity_id=user.id, meta=meta)
+    await db.commit()
+    _set_refresh_cookie(response, raw)

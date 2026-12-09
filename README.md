@@ -140,6 +140,18 @@ npm --prefix frontend run dev
 Backend API'si değişirse tipleri yeniden üretin: `npm --prefix frontend run gen:api`.
 Kontroller (`frontend/` içinde): `npx tsc --noEmit` ve `npm run lint`.
 
+## Canlıya geçiş (Faz 5)
+
+Kendi sunucunuzda alan adı ve HTTPS ile yayına alma, otomatik şifreli yedekler, geri yükleme, sistem sağlığı
+uyarıları ve isteğe bağlı hata izleme: **[docs/canliya-gecis.md](docs/canliya-gecis.md)**.
+
+```bash
+python3 ops/env_olustur.py --alan-adi panel.ornek.org --eposta it@ornek.org
+docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+```
+
+Panel için uçtan uca tarayıcı testleri: `frontend/` içinde `npm run e2e` (ayrıntı kılavuzda).
+
 ## Proje yapısı
 
 ```
@@ -156,13 +168,18 @@ backend/
                 messages, webhooks, simulator, campaigns, flows, inbox, notifications, tasks,
                 volunteer-applications
     seed/       81 il / 973 ilçe, 9 şablon, 3 karar ağacı, demo veriler
-    workers/    Celery: kampanya gönderimi, zamanlayıcı, akış süresi dolumu
+    workers/    Celery: kampanya gönderimi, zamanlayıcı, akış süresi dolumu, sistem sağlığı kontrolü
   alembic/      migration'lar
   tests/
 frontend/
+  e2e/            Playwright uçtan uca testleri
   src/app/        sayfalar: (panel)/ altında her sayfa page.tsx + view.tsx
   src/components/ arayüz bileşenleri: shell, ui, members, templates, campaigns, inbox, flows, wa
   src/lib/        API istemcisi (OpenAPI tipli), oturum, etiketler, yardımcılar
+ops/
+  caddy/          canlı ters vekil ve HTTPS ayarı
+  backup/         yedekleme servisi (yedek simdi | liste | geri-yukle)
+  env_olustur.py  canlı ortam ayar dosyası üretici
 ```
 
 ## Yol haritası
@@ -170,3 +187,4 @@ frontend/
 - **Faz 2 (tamam):** Meta Cloud API istemcisi, mock/simülatör modu, imza doğrulamalı webhook, Üye CRM + CSV/Excel içe/dışa aktarma
 - **Faz 3 (tamam):** Celery kampanya kuyruğu (KVKK opt-in kapısı, hız sınırı, tekrar deneme), karar ağacı motoru, ortak gelen kutusu API'leri
 - **Faz 4 (tamam):** Next.js yönetim paneli: üye CRM, şablon önizleme, kampanya raporu, gelen kutusu, akış editörü, KVKK ve kullanıcı ekranları
+- **Faz 5 (tamam):** canlı kurulum (Caddy + HTTPS, kapalı iç servisler, root olmayan süreçler), anahtar üretici, şifreli otomatik yedek ve geri yükleme, sistem sağlığı uyarıları, isteğe bağlı Sentry/GlitchTip, Playwright uçtan uca testleri

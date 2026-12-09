@@ -14,7 +14,8 @@ from app.api.deps import DB, require
 from app.core.config import get_settings
 from app.models import User, WebhookEvent
 from app.rbac.roles import Perm
-from app.schemas.system import WhatsAppStatusOut
+from app.schemas.system import HealthOut, WhatsAppStatusOut
+from app.services import health
 from app.whatsapp import diagnostics as diag
 
 router = APIRouter(prefix="/system", tags=["Sistem"])
@@ -53,4 +54,21 @@ async def whatsapp_status(
             "webhook": {"last_received_at": last, "received_24h": recent or 0},
             "checked_at": now,
         }
+    )
+
+
+@router.get("/health", response_model=HealthOut, summary="Sistem sağlığı (kuyruk, Meta hataları, yedek)")
+async def system_health(
+    db: DB, user: SystemReader, http: Annotated[httpx.AsyncClient, Depends(diagnostics_http)]
+) -> HealthOut:
+    import redis.asyncio as aioredis
+
+    s = get_settings()
+    redis = aioredis.from_url(s.redis_url, socket_connect_timeout=2)
+    try:
+        checks = await health.run_checks(db, redis, s, http)
+    finally:
+        await redis.aclose()
+    return HealthOut.model_validate(
+        {"checks": health.as_dicts(checks), "monitoring": bool(s.sentry_dsn), "checked_at": datetime.now(UTC)}
     )

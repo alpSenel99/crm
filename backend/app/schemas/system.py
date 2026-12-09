@@ -49,3 +49,16 @@ class WhatsAppStatusOut(BaseModel):
     webhook_path: str
     webhook: WebhookActivity
     checked_at: datetime
+
+
+class HealthCheckOut(BaseModel):
+    key: str
+    label: str
+    state: Literal["ok", "warn", "error"]
+    detail: str
+
+
+class HealthOut(BaseModel):
+    checks: list[HealthCheckOut]
+    monitoring: bool
+    checked_at: datetime

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { LogOut, Menu, UserRound, X } from "lucide-react";
+import { Bell, LogOut, Menu, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -27,7 +27,14 @@ export function Sidebar() {
     enabled: can("inbox:read"),
     refetchInterval: 20_000,
   });
+  const unread = useQuery({
+    queryKey: ["notifications-unread"],
+    queryFn: () => unwrap(api.GET("/api/v1/notifications", { params: { query: { unread: true, limit: 100 } } })),
+    enabled: !!me,
+    refetchInterval: 30_000,
+  });
   if (!me) return null;
+  const unreadCount = unread.data?.length ?? 0;
   const region = regionTitle(me);
   const counts: Record<string, number | undefined> = {
     "/gelen-kutusu": can("inbox:assign") ? summary.data?.unassigned : summary.data?.mine,
@@ -81,6 +88,23 @@ export function Sidebar() {
         })}
       </nav>
       <div className="border-t border-white/10 p-3">
+        <Link
+          href="/bildirimler"
+          onClick={() => setOpen(false)}
+          aria-current={pathname.startsWith("/bildirimler") ? "page" : undefined}
+          className={cn(
+            "mb-1 flex items-center gap-2.5 rounded-[10px] px-2.5 py-[7px] text-[14px] text-white/75 hover:bg-white/8 hover:text-white",
+            pathname.startsWith("/bildirimler") && "bg-white/12 text-white",
+          )}
+        >
+          <Bell className="size-4 shrink-0 text-white/50" />
+          <span className="flex-1">Bildirimler</span>
+          {unreadCount ? (
+            <span className="rounded-full bg-compass px-1.5 text-[11.5px] leading-[18px] font-semibold text-white">
+              {unreadCount >= 100 ? "99+" : unreadCount}
+            </span>
+          ) : null}
+        </Link>
         <Link
           href="/hesap"
           onClick={() => setOpen(false)}

@@ -10,11 +10,13 @@ from app.api.v1 import health
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.logging import configure_logging
+from app.core.monitoring import init_monitoring
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging()
+    init_monitoring("api")
 
     app = FastAPI(
         title="Parti CRM API",
