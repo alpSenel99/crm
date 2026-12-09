@@ -36,7 +36,7 @@ export function SimulatorPage() {
         description="Gerçek mesaj gönderilmez. Üyenin yerine yazdığınız mesajlar imzalı webhook olarak uygulamaya gelir; bot, gelen kutusu ve kampanya raporları gerçekteki gibi çalışır."
       />
       <div className="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
-        <aside className="self-start rounded-[10px] border border-rule bg-surface">
+        <aside className="self-start rounded-[12px] border border-rule bg-surface">
           <div className="border-b border-rule-2 p-3">
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Üye ara" aria-label="Üye ara" />
           </div>
@@ -263,8 +263,8 @@ function SimPhone({ memberId }: { memberId: string }) {
       </PhoneFrame>
 
       <div className="space-y-5">
-        <section className="rounded-[10px] border border-rule bg-surface p-4 text-sm">
-          <h2 className="font-cond text-[17px] font-semibold">{c.full_name}</h2>
+        <section className="rounded-[12px] border border-rule bg-surface p-4 text-sm">
+          <h2 className="font-cond text-[17px] font-bold">{c.full_name}</h2>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-ink-2">
             <span>{fmtPhone(c.phone)}</span>
             <ConsentMark optIn={c.opt_in_status} />
@@ -280,8 +280,8 @@ function SimPhone({ memberId }: { memberId: string }) {
           </p>
         </section>
 
-        <section className="rounded-[10px] border border-rule bg-surface p-4 text-sm">
-          <h2 className="font-cond text-[17px] font-semibold">Teslim durumu</h2>
+        <section className="rounded-[12px] border border-rule bg-surface p-4 text-sm">
+          <h2 className="font-cond text-[17px] font-bold">Teslim durumu</h2>
           {selected ? (
             <div className="mt-2 space-y-3">
               <p className="text-ink-2">
@@ -299,9 +299,9 @@ function SimPhone({ memberId }: { memberId: string }) {
         </section>
 
         {lastPayload ? (
-          <details className="rounded-[10px] border border-rule bg-surface p-4 text-sm">
+          <details className="rounded-[12px] border border-rule bg-surface p-4 text-sm">
             <summary className="cursor-pointer font-medium">Son webhook gövdesi</summary>
-            <pre className="mt-3 max-h-80 overflow-auto rounded-[6px] bg-paper p-3 text-[12px] leading-relaxed">
+            <pre className="mt-3 max-h-80 overflow-auto rounded-[10px] bg-paper p-3 text-[12px] leading-relaxed">
               {JSON.stringify(lastPayload, null, 2)}
             </pre>
           </details>

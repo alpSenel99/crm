@@ -30,12 +30,12 @@ export function TagInput({
   return (
     <div
       className={cn(
-        "flex min-h-9 flex-wrap items-center gap-1 rounded-[6px] border border-rule bg-surface px-1.5 py-1 focus-within:border-compass focus-within:ring-2 focus-within:ring-compass/20",
+        "flex min-h-9 flex-wrap items-center gap-1 rounded-[10px] border border-rule bg-surface px-1.5 py-1 focus-within:border-compass focus-within:ring-2 focus-within:ring-compass/20",
         className,
       )}
     >
       {value.map((t) => (
-        <span key={t} className="inline-flex h-6 items-center gap-1 rounded-[4px] bg-rule-2 pr-1 pl-1.5 text-[13px]">
+        <span key={t} className="inline-flex h-6 items-center gap-1 rounded-full bg-rule-2 pr-1 pl-1.5 text-[13px]">
           {t}
           <button
             type="button"

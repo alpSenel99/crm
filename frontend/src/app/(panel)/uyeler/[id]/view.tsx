@@ -198,8 +198,8 @@ export function MemberDetailPage() {
         </div>
 
         {can("inbox:read") ? (
-          <section className="flex max-h-[720px] min-h-[360px] flex-col overflow-hidden rounded-[10px] border border-rule">
-            <h2 className="border-b border-rule bg-surface px-4 py-3 font-cond text-[17px] font-semibold">Mesaj geçmişi</h2>
+          <section className="flex max-h-[720px] min-h-[360px] flex-col overflow-hidden rounded-[12px] border border-rule">
+            <h2 className="border-b border-rule bg-surface px-4 py-3 font-cond text-[17px] font-bold">Mesaj geçmişi</h2>
             <div className="flex-1 overflow-y-auto bg-wa-chat p-3">
               {messages.isPending ? (
                 <Spinner />

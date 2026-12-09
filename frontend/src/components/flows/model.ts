@@ -33,18 +33,21 @@ export const DEFAULT_HANDLE = "default";
 export const TERMINAL: NodeType[] = ["HANDOFF_TO_AGENT", "END"];
 export const WAITING: NodeType[] = ["SEND_INTERACTIVE_BUTTONS", "SEND_LIST_MENU"];
 
-/** Düğüm aileleri: kenar çizgisi rengi aileyi gösterir, adı her zaman metinle de yazılır. */
+/**
+ * Düğüm aileleri, Ink kuralıyla tek renkli: üst çizgi mürekkebin tonlarıyla aileyi ayırır,
+ * petrol yeşili yalnızca üyeden yanıt bekleyen (açık kalan) sorularda. Aile adı her zaman metinle de yazılır.
+ */
 export const FAMILY: Record<NodeType, { family: string; accent: string }> = {
   TRIGGER: { family: "Başlangıç", accent: "var(--ink)" },
-  SEND_TEXT: { family: "Mesaj", accent: "var(--compass)" },
+  SEND_TEXT: { family: "Mesaj", accent: "var(--ink-3)" },
   SEND_INTERACTIVE_BUTTONS: { family: "Soru", accent: "var(--compass)" },
   SEND_LIST_MENU: { family: "Soru", accent: "var(--compass)" },
-  CONDITION: { family: "Karar", accent: "var(--warn)" },
-  UPDATE_MEMBER_FIELD: { family: "Kayıt", accent: "var(--consent)" },
-  ADD_TAG: { family: "Kayıt", accent: "var(--consent)" },
-  NOTIFY_ADMIN: { family: "Ekip", accent: "#6A5FD0" },
-  HANDOFF_TO_AGENT: { family: "Bitiş", accent: "#6A5FD0" },
-  END: { family: "Bitiş", accent: "var(--ink-3)" },
+  CONDITION: { family: "Karar", accent: "var(--ink)" },
+  UPDATE_MEMBER_FIELD: { family: "Kayıt", accent: "var(--ink-3)" },
+  ADD_TAG: { family: "Kayıt", accent: "var(--ink-3)" },
+  NOTIFY_ADMIN: { family: "Ekip", accent: "var(--ink-2)" },
+  HANDOFF_TO_AGENT: { family: "Bitiş", accent: "var(--ink-2)" },
+  END: { family: "Bitiş", accent: "var(--rule)" },
 };
 
 export const FALLBACK_LABELS: Record<NodeType, string> = {
@@ -198,10 +201,11 @@ export function nextId(prefix: string, taken: Iterable<string>) {
 }
 
 /** Yeni akış için başlangıç grafiği: tetikleyici → karşılama metni. */
-export function starterGraph() {
+export function starterGraph(keywords: string[] = []) {
+  const label = keywords.length ? `“${keywords.slice(0, 3).join("”, “")}” yazılınca` : "Anahtar kelime geldiğinde";
   return {
     nodes: [
-      { id: "t1", type: "TRIGGER", position: { x: 0, y: 0 }, data: { label: "Anahtar kelime geldiğinde" } },
+      { id: "t1", type: "TRIGGER", position: { x: 0, y: 0 }, data: { label } },
       { id: "s1", type: "SEND_TEXT", position: { x: 0, y: 160 }, data: { label: "Karşılama", text: "Merhaba {{uye_adi}}," } },
     ],
     edges: [{ id: "e1", source: "t1", target: "s1" }],

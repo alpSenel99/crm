@@ -229,7 +229,7 @@ function Json({ title, value }: { title: string; value: unknown }) {
   return (
     <div className="min-w-0">
       <p className="mb-1 text-[12px] font-medium text-ink-2">{title}</p>
-      <pre className="max-h-64 overflow-auto rounded-[6px] border border-rule bg-surface p-2 text-[12px] leading-relaxed">
+      <pre className="max-h-64 overflow-auto rounded-[10px] border border-rule bg-surface p-2 text-[12px] leading-relaxed">
         {value == null ? "—" : JSON.stringify(value, null, 2)}
       </pre>
     </div>

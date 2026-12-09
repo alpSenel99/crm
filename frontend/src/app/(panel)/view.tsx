@@ -55,7 +55,7 @@ export function OverviewPage() {
       <PageHeader title="Genel bakış" description="Yetki alanınızdaki üyeler ve son iki haftanın WhatsApp trafiği." />
       {q.isPending ? <Spinner /> : q.error ? <ErrorNote error={q.error} /> : d ? (
         <div className="space-y-6">
-          <dl className="grid grid-cols-2 overflow-hidden rounded-[10px] border border-rule bg-surface md:grid-cols-4">
+          <dl className="grid grid-cols-2 overflow-hidden rounded-[12px] border border-rule bg-surface md:grid-cols-4">
             <Figure label="Kayıtlı üye" value={fmtNum(d.members.total)} />
             <Figure
               label="WhatsApp rızası veren"
@@ -73,7 +73,7 @@ export function OverviewPage() {
           {d.pending_volunteer_applications > 0 ? (
             <Link
               href="/gorevler?sekme=basvurular"
-              className="flex items-center justify-between rounded-[10px] border border-warn/30 bg-warn-wash px-4 py-3 text-sm text-warn hover:border-warn/60"
+              className="flex items-center justify-between rounded-[12px] border border-warn/30 bg-warn-wash px-4 py-3 text-sm text-warn hover:border-warn/60"
             >
               <span>
                 <strong className="font-semibold">{fmtNum(d.pending_volunteer_applications)} gönüllü başvurusu</strong>{" "}
@@ -89,7 +89,7 @@ export function OverviewPage() {
 
           <div className="grid gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
             <div>
-              <h2 className="mb-2 font-cond text-[17px] font-semibold">En çok üyesi olan ilçeler</h2>
+              <h2 className="mb-2 font-cond text-[17px] font-bold">En çok üyesi olan ilçeler</h2>
               {d.districts.length ? (
                 <Table>
                   <thead>
@@ -117,7 +117,7 @@ export function OverviewPage() {
             </div>
             <div>
               <div className="mb-2 flex items-baseline justify-between">
-                <h2 className="font-cond text-[17px] font-semibold">Son kampanyalar</h2>
+                <h2 className="font-cond text-[17px] font-bold">Son kampanyalar</h2>
                 {can("campaign:read") ? (
                   <Link href="/kampanyalar" className="text-[13px] text-compass hover:underline">
                     Tüm kampanyalar
@@ -174,7 +174,7 @@ function Figure({ label, value, note }: { label: string; value: string; note?: s
   return (
     <div className="border-rule-2 px-5 py-4 not-last:border-r max-md:nth-[2]:border-r-0 max-md:nth-[-n+2]:border-b">
       <dt className="text-[13px] text-ink-2">{label}</dt>
-      <dd className="mt-1 font-cond text-[30px] leading-none font-semibold">{value}</dd>
+      <dd className="mt-1 font-cond text-[30px] leading-none font-bold">{value}</dd>
       {note ? <dd className="mt-1.5 text-[12.5px] text-ink-3">{note}</dd> : null}
     </div>
   );

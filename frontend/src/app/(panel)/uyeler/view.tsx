@@ -116,7 +116,7 @@ export function MembersPage() {
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value as typeof sort)}
-            className="h-8 rounded-[6px] border border-rule bg-surface px-2 text-[13px] text-ink"
+            className="h-8 rounded-[10px] border border-rule bg-surface px-2 text-[13px] text-ink"
           >
             <option value="name">Ada göre</option>
             <option value="-created">En yeni kayıt</option>
@@ -127,7 +127,7 @@ export function MembersPage() {
 
       <div className={cn("grid gap-5", showFilters && "lg:grid-cols-[300px_minmax(0,1fr)]")}>
         {showFilters ? (
-          <aside className="self-start rounded-[10px] border border-rule bg-surface p-4 lg:sticky lg:top-6">
+          <aside className="self-start rounded-[12px] border border-rule bg-surface p-4 lg:sticky lg:top-6">
             <MemberFilterForm value={filter} onChange={changeFilter} showSearch={false} compact />
           </aside>
         ) : null}
@@ -179,7 +179,7 @@ export function MembersPage() {
                       <Td className="hidden xl:table-cell">
                         <div className="flex max-w-[240px] flex-wrap gap-1">
                           {m.tags.slice(0, 3).map((t) => (
-                            <span key={t} className="rounded-[4px] bg-rule-2 px-1.5 text-[12px] leading-5 text-ink-2">
+                            <span key={t} className="rounded-full bg-rule-2 px-1.5 text-[12px] leading-5 text-ink-2">
                               {t}
                             </span>
                           ))}

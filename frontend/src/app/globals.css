@@ -1,32 +1,39 @@
 @import "tailwindcss";
 
 /*
- * Pusula paleti: kâğıt zemin, mürekkep metin, tek eylem rengi (pusula yeşili).
- * Parti renkleri bilerek kullanılmaz; renk yalnızca durum bildirir.
+ * Parti renkleri (kırmızı, beyaz, gri) Ink düzeninin üzerinde: beyaz kâğıt, grafit gri mürekkep,
+ * ince çizgiler ve tek kırmızı. Kırmızı (bayrak kırmızısı #E30A17) kimlik ve ana eylem rengidir.
+ * Durum renkleri ayrı tutulur: rıza yeşil, hata koyu bordo ve her zaman metin/simgeyle birlikte.
+ * Uyarılar renkle değil, metin ve çerçeveyle anlatılır.
  */
 :root {
-  --paper: #f4f6f5;
-  --surface: #ffffff;
-  --ink: #14262b;
-  --ink-2: #4a5c60;
-  --ink-3: #74868a;
-  --rule: #d5dddb;
-  --rule-2: #e6ecea;
-  --compass: #0e6b60;
-  --compass-ink: #0a5249;
-  --compass-wash: #e3f0ed;
-  --consent: #2e7d4f;
-  --consent-wash: #e5f2ea;
-  --warn: #a86a12;
-  --warn-wash: #f8eedc;
-  --error: #b3261e;
-  --error-wash: #f9e5e3;
+  --paper: oklch(99.4% 0.001 260);
+  --paper-2: oklch(96.6% 0.003 260);
+  --paper-3: oklch(93.2% 0.004 260);
+  --surface: oklch(100% 0 0);
+  --ink: oklch(23% 0.006 260);
+  --ink-2: oklch(33% 0.007 260);
+  --ink-3: oklch(48% 0.008 260);
+  --rule: oklch(88.5% 0.004 260);
+  --rule-2: oklch(93.5% 0.003 260);
+  --compass: #e30a17;
+  --compass-deep: #c8102e;
+  --compass-ink: #a3141c;
+  --compass-wash: oklch(95.5% 0.024 22);
+  --consent: oklch(47% 0.11 150);
+  --consent-wash: oklch(95% 0.04 150);
+  --warn: oklch(33% 0.007 260);
+  --warn-wash: oklch(93.2% 0.004 260);
+  --error: #9e1b1e;
+  --error-wash: oklch(96% 0.02 25);
   --wa-chat: #efeae2;
   --wa-out: #d9fdd3;
 }
 
 @theme inline {
   --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-paper-3: var(--paper-3);
   --color-surface: var(--surface);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
@@ -34,6 +41,7 @@
   --color-rule: var(--rule);
   --color-rule-2: var(--rule-2);
   --color-compass: var(--compass);
+  --color-compass-deep: var(--compass-deep);
   --color-compass-ink: var(--compass-ink);
   --color-compass-wash: var(--compass-wash);
   --color-consent: var(--consent);
@@ -44,10 +52,11 @@
   --color-error-wash: var(--error-wash);
   --color-wa-chat: var(--wa-chat);
   --color-wa-out: var(--wa-out);
-  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
-  --font-cond: var(--font-plex-cond), var(--font-plex), ui-sans-serif, sans-serif;
-  --radius-ctl: 6px;
-  --radius-panel: 10px;
+  --font-sans: var(--font-epilogue), ui-sans-serif, system-ui, sans-serif;
+  --font-cond: var(--font-epilogue), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --radius-ctl: 10px;
+  --radius-panel: 12px;
 }
 
 html {
@@ -56,13 +65,32 @@ html {
 
 body {
   background: var(--paper);
-  color: var(--ink);
+  color: var(--ink-2);
   font-family: var(--font-sans);
   font-feature-settings: "tnum" 1;
+  line-height: 1.5;
+}
+
+/* Başlıklar Epilogue 700, sıkı harf aralığıyla; ölçü Tailwind sınıflarından gelir. */
+@layer base {
+  h1, h2, h3 {
+    color: var(--ink);
+    font-weight: 700;
+  }
+}
+
+/* Görüntü harfleri (başlık, büyük rakam) sıkı aralıkla dizilir. */
+.font-cond {
+  letter-spacing: -0.025em;
+}
+
+::selection {
+  background: var(--compass-wash);
+  color: var(--compass-ink);
 }
 
 :focus-visible {
-  outline: 2px solid var(--compass);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 

@@ -68,7 +68,7 @@ export function TemplateSendDialog({
               ))}
             </Select>
           </Field>
-          {draft ? <p className="rounded-[6px] bg-paper px-3 py-2 text-[13px] whitespace-pre-wrap text-ink-2">{draft.body}</p> : null}
+          {draft ? <p className="rounded-[10px] bg-paper px-3 py-2 text-[13px] whitespace-pre-wrap text-ink-2">{draft.body}</p> : null}
           {needs.map((v) => (
             <Field key={v} label={`{{${v}}}`} htmlFor={`ts-${v}`}>
               <Input id={`ts-${v}`} value={values[v] ?? ""} onChange={(e) => setValues({ ...values, [v]: e.target.value })} />

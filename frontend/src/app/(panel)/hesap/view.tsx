@@ -23,7 +23,7 @@ export function AccountPage() {
     <>
       <PageHeader title="Hesabım" description="Oturum bilgileriniz ve giriş güvenliğiniz." />
       {setup && !me.totp_enabled ? (
-        <div className="mb-6 flex gap-3 rounded-[10px] border border-warn/40 bg-warn-wash px-4 py-3 text-sm text-ink">
+        <div className="mb-6 flex gap-3 rounded-[12px] border border-warn/40 bg-warn-wash px-4 py-3 text-sm text-ink">
           <ShieldAlert className="mt-0.5 size-5 shrink-0 text-warn" />
           <div>
             <p className="font-medium">Devam etmeden önce iki adımlı doğrulamayı kurun</p>
@@ -93,12 +93,12 @@ function Enable() {
         <li>Uygulamanın gösterdiği 6 haneli kodu yazın.</li>
       </ol>
       <div className="flex flex-wrap items-center gap-5">
-        <div className="rounded-[10px] border border-rule bg-white p-3">
+        <div className="rounded-[12px] border border-rule bg-white p-3">
           <QRCodeSVG value={start.data.otpauth_uri} size={168} level="M" />
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-[12.5px] text-ink-3">Kodu okutamıyorsanız bu anahtarı elle girin:</p>
-          <code className="mt-1 block break-all rounded-[6px] bg-paper px-2 py-1.5 font-mono text-[13px] tracking-wider">
+          <code className="mt-1 block break-all rounded-[10px] bg-paper px-2 py-1.5 font-mono text-[13px] tracking-wider">
             {start.data.secret}
           </code>
         </div>

@@ -40,7 +40,7 @@ export function MediaPicker({
   }
   return (
     <div className="flex items-center gap-3">
-      <span className="grid size-10 shrink-0 place-items-center rounded-[6px] bg-rule-2 text-ink-3">
+      <span className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-rule-2 text-ink-3">
         <ImageIcon className="size-4" />
       </span>
       <span className="min-w-0 flex-1 text-[13px]">

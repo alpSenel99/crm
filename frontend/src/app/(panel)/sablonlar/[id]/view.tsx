@@ -138,7 +138,7 @@ function Editor({ template }: { template: Schemas["TemplateOut"] | null }) {
         <ErrorNote className="mb-4" error={new Error(`Meta reddetti: ${template.rejection_reason}`)} />
       ) : null}
       {template?.status === "APPROVED" && dirty ? (
-        <p className="mb-4 rounded-[6px] border border-warn/30 bg-warn-wash px-3 py-2 text-sm text-warn">
+        <p className="mb-4 rounded-[10px] border border-warn/30 bg-warn-wash px-3 py-2 text-sm text-warn">
           Onaylı bir şablonu değiştirirseniz taslağa döner ve yeniden onaya göndermeniz gerekir.
         </p>
       ) : null}
@@ -371,7 +371,7 @@ function newCard(like?: Draft["cards"][number]): Draft["cards"][number] {
 function CheckPanel({ check, loading }: { check?: Schemas["TemplateCheckOut"]; loading: boolean }) {
   if (!check) return null;
   return (
-    <div className="rounded-[10px] border border-rule bg-surface p-4 text-sm">
+    <div className="rounded-[12px] border border-rule bg-surface p-4 text-sm">
       <p className="flex items-center justify-between font-medium">
         {check.ok ? <span className="text-consent">Meta kurallarına uygun</span> : <span className="text-error">Düzeltilmesi gerekenler</span>}
         {loading ? <span className="text-[12px] font-normal text-ink-3">denetleniyor</span> : null}

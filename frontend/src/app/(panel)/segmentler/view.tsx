@@ -133,7 +133,7 @@ function SegmentEditor({ segment, readOnly, onClose }: { segment: Segment | null
               <MemberFilterForm value={filter} onChange={setFilter} compact />
             </div>
           </fieldset>
-          <div className="self-start rounded-[10px] bg-paper p-4 md:sticky md:top-0">
+          <div className="self-start rounded-[12px] bg-paper p-4 md:sticky md:top-0">
             <AudiencePreview filter={filter} />
           </div>
         </div>

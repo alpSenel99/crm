@@ -7,8 +7,8 @@ export type TrafficDay = { date: string; inbound: number; outbound: number };
 
 // Doğrulanmış iki serili palet (açık zemin, renk körlüğü ayrımı ΔE ≥ 17)
 const SERIES = [
-  { key: "inbound", label: "Gelen mesaj", color: "#00927F" },
-  { key: "outbound", label: "Giden mesaj", color: "#6A5FD0" },
+  { key: "inbound", label: "Gelen mesaj", color: "#e30a17" },
+  { key: "outbound", label: "Giden mesaj", color: "#425b96" },
 ] as const;
 
 const dayFmt = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -93,7 +93,7 @@ export function TrafficChart({ data }: { data: TrafficDay[] }) {
               ))}
               {hover != null ? (
                 <div
-                  className="pointer-events-none absolute -top-2 z-10 w-max -translate-x-1/2 -translate-y-full rounded-[6px] border border-rule bg-surface px-2.5 py-1.5 text-[12.5px] shadow-lg shadow-ink/10"
+                  className="pointer-events-none absolute -top-2 z-10 w-max -translate-x-1/2 -translate-y-full rounded-[10px] border border-rule bg-surface px-2.5 py-1.5 text-[12.5px] shadow-lg shadow-ink/10"
                   style={{ left: `${((hover + 0.5) / data.length) * 100}%` }}
                 >
                   <p className="font-medium">

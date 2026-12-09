@@ -20,21 +20,21 @@ export function DialogContent({
       <D.Overlay className="fixed inset-0 z-40 bg-ink/30 data-[state=open]:animate-in" />
       <D.Content
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 flex max-h-[88vh] w-[min(560px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col rounded-[10px] border border-rule bg-surface shadow-2xl shadow-ink/15 focus:outline-none",
+          "fixed top-1/2 left-1/2 z-50 flex max-h-[88vh] w-[min(560px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col rounded-[12px] border border-rule bg-paper shadow-[0_20px_40px_oklch(20%_0_0/0.16)] focus:outline-none",
           className,
         )}
         {...props}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-rule-2 px-5 pt-4 pb-3">
+        <div className="flex items-start justify-between gap-4 border-b border-rule px-5 pt-4 pb-3">
           <div>
-            <D.Title className="font-cond text-lg font-semibold">{title}</D.Title>
+            <D.Title className="font-cond text-lg font-bold">{title}</D.Title>
             {description ? (
               <D.Description className="mt-0.5 text-[13px] text-ink-2">{description}</D.Description>
             ) : (
               <D.Description className="sr-only">{typeof title === "string" ? title : ""}</D.Description>
             )}
           </div>
-          <D.Close className="-mr-1 rounded-[6px] p-1 text-ink-3 hover:bg-rule-2 hover:text-ink" aria-label="Kapat">
+          <D.Close className="-mr-1 rounded-[8px] p-1 text-ink-3 hover:bg-rule-2 hover:text-ink" aria-label="Kapat">
             <X className="size-4" />
           </D.Close>
         </div>

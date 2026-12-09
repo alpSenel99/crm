@@ -290,7 +290,7 @@ function ListFields(props: Props) {
           </Field>
           <span className="text-[13px] font-medium text-ink-2">Satırlar (1–10)</span>
           {rows.map((r, i) => (
-            <div key={i} className="flex flex-col gap-1 rounded-[6px] border border-rule-2 p-2">
+            <div key={i} className="flex flex-col gap-1 rounded-[10px] border border-rule-2 p-2">
               <div className="flex items-center gap-1.5">
                 <Input
                   className="w-[36%] font-mono text-[12.5px]"
@@ -367,7 +367,7 @@ function ConditionFields({ node, nodes, meta, onData, onRenameHandle }: Props) {
           const noValue = b.operator === "exists" || b.operator === "not_exists";
           const val = Array.isArray(b.value) ? (b.value as string[]).join(", ") : str(b.value);
           return (
-            <div key={b.handle} className="flex flex-col gap-1.5 rounded-[6px] border border-rule-2 p-2">
+            <div key={b.handle} className="flex flex-col gap-1.5 rounded-[10px] border border-rule-2 p-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-[11.5px] text-ink-3">çıkış: {b.handle}</span>
                 <Button
@@ -467,7 +467,7 @@ function UpdateFields({ node, meta, onData }: Props) {
     <div className="flex flex-col gap-2">
       <span className="text-[13px] font-medium text-ink-2">Güncellenecek alanlar</span>
       {Object.entries(updates).map(([k, v]) => (
-        <div key={k} className="flex flex-col gap-1 rounded-[6px] border border-rule-2 p-2">
+        <div key={k} className="flex flex-col gap-1 rounded-[10px] border border-rule-2 p-2">
           <div className="flex items-center justify-between">
             <span className="text-[13px]">{FIELD_LABEL[k] ?? k}</span>
             <Button

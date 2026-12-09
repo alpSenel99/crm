@@ -10,7 +10,7 @@ import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { NAV } from "./nav";
 
-/** Kullanıcının çalıştığı bölge: menünün tepesinde büyük, dar harflerle durur. */
+/** Kullanıcının çalıştığı bölge: grafit menünün tepesinde, kırmızı şeridin altında büyük harflerle durur. */
 function regionTitle(me: NonNullable<ReturnType<typeof useAuth>["me"]>) {
   if (me.district_name) return { place: me.district_name, scope: `${me.province_name} ilçe teşkilatı` };
   if (me.province_name) return { place: me.province_name, scope: "İl teşkilatı" };
@@ -36,9 +36,9 @@ export function Sidebar() {
 
   const body = (
     <div className="flex h-full flex-col">
-      <div className="border-b border-white/10 px-5 pt-6 pb-5">
-        <p className="text-[12.5px] text-white/55">{region.scope}</p>
-        <p className="mt-0.5 font-cond text-[34px] leading-[1.02] font-semibold tracking-tight break-words text-white">
+      <div className="border-t-4 border-b border-t-compass border-b-white/10 px-5 pt-5 pb-5">
+        <p className="text-[12.5px] text-white/60">{region.scope}</p>
+        <p className="mt-1 font-cond text-[36px] leading-[0.98] font-bold tracking-[-0.045em] break-words text-white">
           {region.place}
         </p>
       </div>
@@ -48,7 +48,7 @@ export function Sidebar() {
           if (!items.length) return null;
           return (
             <div key={group.label} className="mb-5">
-              <p className="px-2 pb-1.5 text-[12px] text-white/45">{group.label}</p>
+              <p className="px-2 pb-1.5 text-[12px] text-white/50">{group.label}</p>
               <ul className="space-y-0.5">
                 {items.map((item) => {
                   const active = isActive(item.href);
@@ -60,14 +60,14 @@ export function Sidebar() {
                         onClick={() => setOpen(false)}
                         aria-current={active ? "page" : undefined}
                         className={cn(
-                          "flex items-center gap-2.5 rounded-[6px] px-2 py-[7px] text-[14px] text-white/75 hover:bg-white/8 hover:text-white",
-                          active && "bg-white/12 text-white",
+                          "flex items-center gap-2.5 rounded-[10px] px-2.5 py-[7px] text-[14px] text-white/75 hover:bg-white/8 hover:text-white",
+                          active && "bg-compass font-semibold text-white hover:bg-compass hover:text-white",
                         )}
                       >
-                        <item.icon className={cn("size-4 shrink-0", active ? "text-[#7fd1c4]" : "text-white/50")} />
+                        <item.icon className={cn("size-4 shrink-0", active ? "text-white" : "text-white/50")} />
                         <span className="flex-1 truncate">{item.label}</span>
                         {count ? (
-                          <span className="rounded-full bg-[#7fd1c4] px-1.5 text-[11.5px] leading-[18px] font-semibold text-ink">
+                          <span className={cn("rounded-full px-1.5 text-[11.5px] leading-[18px] font-semibold", active ? "bg-white text-compass-ink" : "bg-compass text-white")}>
                             {count}
                           </span>
                         ) : null}
@@ -85,7 +85,7 @@ export function Sidebar() {
           href="/hesap"
           onClick={() => setOpen(false)}
           className={cn(
-            "flex items-center gap-2.5 rounded-[6px] px-2 py-2 hover:bg-white/8",
+            "flex items-center gap-2.5 rounded-[10px] px-2 py-2 hover:bg-white/8",
             pathname.startsWith("/hesap") && "bg-white/12",
           )}
         >
@@ -93,14 +93,14 @@ export function Sidebar() {
             <UserRound className="size-4" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13.5px] text-white">{me.full_name}</span>
-            <span className="block truncate text-[12px] text-white/50">{me.role_label}</span>
+            <span className="block truncate text-[13.5px] font-semibold text-white">{me.full_name}</span>
+            <span className="block truncate text-[12px] text-white/55">{me.role_label}</span>
           </span>
         </Link>
         <button
           type="button"
           onClick={logout}
-          className="mt-1 flex w-full items-center gap-2.5 rounded-[6px] px-2 py-2 text-[13.5px] text-white/60 hover:bg-white/8 hover:text-white"
+          className="mt-1 flex w-full items-center gap-2.5 rounded-[10px] px-2 py-2 text-[13.5px] text-white/60 hover:bg-white/8 hover:text-white"
         >
           <LogOut className="size-4" /> Çıkış yap
         </button>
@@ -110,12 +110,12 @@ export function Sidebar() {
 
   return (
     <>
-      <div className="sticky top-0 z-30 flex items-center justify-between bg-ink px-4 py-2.5 lg:hidden">
-        <span className="font-cond text-lg font-semibold text-white">{region.place}</span>
+      <div className="sticky top-0 z-30 flex items-center justify-between border-t-4 border-t-compass bg-ink px-4 py-2.5 lg:hidden">
+        <span className="font-cond text-lg font-bold text-white">{region.place}</span>
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="rounded-[6px] p-1.5 text-white/80 hover:bg-white/10"
+          className="rounded-[10px] p-1.5 text-white/80 hover:bg-white/10"
           aria-label="Menüyü aç"
         >
           <Menu className="size-5" />
@@ -129,7 +129,7 @@ export function Sidebar() {
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="absolute top-3 right-3 rounded-[6px] p-1.5 text-white/70 hover:bg-white/10"
+              className="absolute top-3 right-3 rounded-[10px] p-1.5 text-white/70 hover:bg-white/10"
               aria-label="Menüyü kapat"
             >
               <X className="size-5" />

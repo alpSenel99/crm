@@ -26,7 +26,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         position="bottom-right"
         toastOptions={{
           classNames: {
-            toast: "!rounded-[10px] !border-rule !bg-surface !text-ink !font-sans !shadow-lg",
+            toast: "!rounded-[12px] !border-rule !bg-surface !text-ink !font-sans !shadow-lg",
             error: "!border-error/40",
           },
         }}

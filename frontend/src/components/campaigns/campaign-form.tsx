@@ -163,7 +163,7 @@ export function CampaignForm({ campaign }: { campaign?: Campaign }) {
         </Section>
 
         <Section title="Hedef kitle">
-          <div className="mb-4 inline-flex rounded-[6px] border border-rule p-0.5" role="radiogroup" aria-label="Hedef kitle seçimi">
+          <div className="mb-4 inline-flex rounded-[10px] border border-rule p-0.5" role="radiogroup" aria-label="Hedef kitle seçimi">
             {(
               [
                 ["filter", "Filtreyle seç"],
@@ -176,7 +176,7 @@ export function CampaignForm({ campaign }: { campaign?: Campaign }) {
                 role="radio"
                 aria-checked={mode === k}
                 onClick={() => setMode(k)}
-                className={cn("rounded-[4px] px-3 py-1 text-sm", mode === k ? "bg-ink text-white" : "text-ink-2 hover:text-ink")}
+                className={cn("rounded-full px-3 py-1 text-sm", mode === k ? "bg-ink text-white" : "text-ink-2 hover:text-ink")}
               >
                 {l}
               </button>
@@ -199,7 +199,7 @@ export function CampaignForm({ campaign }: { campaign?: Campaign }) {
                 <MemberFilterForm value={filter} onChange={setFilter} compact showSearch={false} />
               )}
             </div>
-            <div className="self-start rounded-[10px] bg-paper p-4">
+            <div className="self-start rounded-[12px] bg-paper p-4">
               {mode === "segment" ? (
                 segmentId ? (
                   <AudiencePreview filter={(segments.data?.find((s) => s.id === segmentId)?.filters as MemberFilter) ?? {}} />

@@ -94,7 +94,7 @@ export function ImportPage() {
               pick(e.dataTransfer.files[0]);
             }}
             className={cn(
-              "flex w-full flex-col items-center justify-center gap-2 rounded-[10px] border-2 border-dashed px-6 py-10 text-center transition-colors",
+              "flex w-full flex-col items-center justify-center gap-2 rounded-[12px] border-2 border-dashed px-6 py-10 text-center transition-colors",
               dragging ? "border-compass bg-compass-wash" : "border-rule hover:border-ink-3",
             )}
           >
@@ -142,7 +142,7 @@ export function ImportPage() {
         </Section>
 
         <aside className="space-y-3 text-sm leading-relaxed text-ink-2">
-          <h2 className="font-cond text-[17px] font-semibold text-ink">Rıza kuralları</h2>
+          <h2 className="font-cond text-[17px] font-bold text-ink">Rıza kuralları</h2>
           <p>
             &quot;Açık rıza&quot; sütunu <strong className="font-medium text-ink">evet</strong> olan satırlar rıza vermiş sayılır ve
             kaynak olarak dosya adı kaydedilir.
@@ -153,7 +153,7 @@ export function ImportPage() {
         </aside>
       </div>
 
-      <h2 className="mt-8 mb-2 font-cond text-[17px] font-semibold">Geçmiş aktarımlar</h2>
+      <h2 className="mt-8 mb-2 font-cond text-[17px] font-bold">Geçmiş aktarımlar</h2>
       {jobs.isPending ? (
         <Spinner />
       ) : jobs.error ? (
@@ -219,7 +219,7 @@ function ResultSummary({ job }: { job: Job }) {
       </p>
       {rows.length ? (
         <>
-          <div className="mt-3 max-h-72 overflow-y-auto rounded-[6px] border border-rule">
+          <div className="mt-3 max-h-72 overflow-y-auto rounded-[10px] border border-rule">
             <table className="w-full text-[13px]">
               <thead className="sticky top-0 bg-paper">
                 <tr className="text-left text-ink-2">

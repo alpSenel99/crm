@@ -94,7 +94,7 @@ export function InboxPage() {
         aria-label="Konuşmalar"
       >
         <div className="border-b border-rule-2 px-4 pt-5 pb-3">
-          <h1 className="font-cond text-[22px] font-semibold">Gelen kutusu</h1>
+          <h1 className="font-cond text-[22px] font-bold">Gelen kutusu</h1>
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ad veya telefonla ara" className="mt-3" aria-label="Konuşma ara" />
           <div className="mt-3 flex flex-wrap gap-1" role="tablist">
             {TABS.filter((t) => t.key !== "unassigned" || can("inbox:assign")).map((t) => (
@@ -105,7 +105,7 @@ export function InboxPage() {
                 aria-selected={tab === t.key}
                 onClick={() => setTab(t.key)}
                 className={cn(
-                  "rounded-[6px] px-2 py-1 text-[13px]",
+                  "rounded-[10px] px-2 py-1 text-[13px]",
                   tab === t.key ? "bg-ink text-white" : "text-ink-2 hover:bg-rule-2 hover:text-ink",
                 )}
               >
@@ -394,7 +394,7 @@ function InfoPanel({
         {conv.member.tags.length ? (
           <div className="mt-2 flex flex-wrap gap-1">
             {conv.member.tags.map((t) => (
-              <span key={t} className="rounded-[4px] bg-rule-2 px-1.5 text-[12px] leading-5 text-ink-2">
+              <span key={t} className="rounded-full bg-rule-2 px-1.5 text-[12px] leading-5 text-ink-2">
                 {t}
               </span>
             ))}
@@ -444,7 +444,7 @@ function InfoPanel({
           ) : null}
         </div>
         {run ? (
-          <div className="rounded-[6px] bg-paper px-3 py-2 text-[13px]">
+          <div className="rounded-[10px] bg-paper px-3 py-2 text-[13px]">
             <p className="font-medium">{run.flow_name}</p>
             <p className="mt-0.5 text-ink-2">{RUN_STATUS[run.status]?.label ?? run.status}</p>
           </div>
@@ -455,7 +455,7 @@ function InfoPanel({
         <p className="mb-2 text-[12.5px] text-ink-3">İç notlar, yalnızca ekip görür</p>
         <ul className="space-y-2">
           {conv.notes.map((n) => (
-            <li key={n.id} className="rounded-[6px] border-l-2 border-warn bg-warn-wash/60 px-3 py-2 text-[13px]">
+            <li key={n.id} className="rounded-[10px] border-l-2 border-warn bg-warn-wash/60 px-3 py-2 text-[13px]">
               <p className="whitespace-pre-wrap">{n.body}</p>
               <p className="mt-1 text-[12px] text-ink-3">
                 {userName(n.author_user_id)}, {fmtDateTime(n.created_at)}

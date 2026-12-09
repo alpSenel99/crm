@@ -16,11 +16,11 @@ export function PageHeader({
   back?: React.ReactNode;
 }) {
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+    <header className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
         {back}
-        <h1 className="font-cond text-[26px] leading-tight font-semibold">{title}</h1>
-        {description ? <p className="mt-1 max-w-[70ch] text-sm text-ink-2">{description}</p> : null}
+        <h1 className="font-cond text-[30px] leading-[1.05] font-bold tracking-[-0.035em]">{title}</h1>
+        {description ? <p className="mt-2 max-w-[68ch] text-[14.5px] leading-relaxed text-ink-2">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
@@ -48,8 +48,8 @@ export function Empty({
   className?: string;
 }) {
   return (
-    <div className={cn("rounded-[10px] border border-dashed border-rule px-6 py-10 text-center", className)}>
-      <p className="font-medium">{title}</p>
+    <div className={cn("rounded-[12px] border border-dashed border-rule bg-paper-2 px-6 py-10 text-center", className)}>
+      <p className="font-semibold text-ink">{title}</p>
       {children ? <p className="mx-auto mt-1 max-w-[52ch] text-sm text-ink-2">{children}</p> : null}
       {action ? <div className="mt-4 flex justify-center">{action}</div> : null}
     </div>
@@ -59,7 +59,7 @@ export function Empty({
 export function ErrorNote({ error, className }: { error: unknown; className?: string }) {
   const message = error instanceof Error ? error.message : "Veriler alınamadı.";
   return (
-    <div className={cn("rounded-[6px] border border-error/30 bg-error-wash px-3 py-2 text-sm text-error", className)}>
+    <div className={cn("rounded-[10px] border border-error/30 bg-error-wash px-3 py-2 text-sm text-error", className)}>
       {message}
     </div>
   );
@@ -117,10 +117,10 @@ export function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className={cn("rounded-[10px] border border-rule bg-surface", className)}>
+    <section className={cn("rounded-[12px] border border-rule bg-paper-2", className)}>
       {title ? (
-        <div className="flex items-center justify-between gap-3 border-b border-rule-2 px-4 py-3">
-          <h2 className="font-cond text-[17px] font-semibold">{title}</h2>
+        <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-3">
+          <h2 className="font-cond text-[17px] font-bold">{title}</h2>
           {actions}
         </div>
       ) : null}

@@ -62,7 +62,7 @@ export function AnonymizeDialog({
         description="Ad, telefon, notlar ve mesaj içerikleri kalıcı olarak silinir. Bu işlem geri alınamaz."
       >
         <div className="space-y-4">
-          <div className="rounded-[6px] border border-error/30 bg-error-wash px-3 py-2 text-sm text-error">
+          <div className="rounded-[10px] border border-error/30 bg-error-wash px-3 py-2 text-sm text-error">
             İstatistikler için yalnızca kimliği belirsiz sayımlar kalır. Denetim kaydında işlemi kimin, ne zaman ve hangi
             gerekçeyle yaptığı tutulur.
           </div>

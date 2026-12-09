@@ -23,11 +23,11 @@ export function AudiencePreview({ filter }: { filter: MemberFilter }) {
     <div className={cn(q.isPlaceholderData && "opacity-60")}>
       <div className="flex items-baseline gap-6">
         <div>
-          <p className="font-cond text-[32px] leading-none font-semibold">{fmtNum(d.total)}</p>
+          <p className="font-cond text-[32px] leading-none font-bold">{fmtNum(d.total)}</p>
           <p className="mt-1 text-[13px] text-ink-2">üye uyuyor</p>
         </div>
         <div>
-          <p className="font-cond text-[32px] leading-none font-semibold text-consent">{fmtNum(d.opted_in)}</p>
+          <p className="font-cond text-[32px] leading-none font-bold text-consent">{fmtNum(d.opted_in)}</p>
           <p className="mt-1 text-[13px] text-ink-2">rıza verdi ({pct(d.opted_in, d.total)})</p>
         </div>
       </div>

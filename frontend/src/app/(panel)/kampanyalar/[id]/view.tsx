@@ -259,7 +259,7 @@ function Num({ label, value, tone }: { label: string; value: number; tone?: "con
   return (
     <div>
       <dt className="text-[13px] text-ink-2">{label}</dt>
-      <dd className={cn("mt-1 font-cond text-[28px] leading-none font-semibold", tone === "consent" && "text-consent")}>
+      <dd className={cn("mt-1 font-cond text-[28px] leading-none font-bold", tone === "consent" && "text-consent")}>
         {fmtNum(value)}
       </dd>
     </div>
@@ -315,7 +315,7 @@ function StatsView({ id, stats, campaignStatus }: { id: string; stats: Stats; ca
             <div key={s.label}>
               <dt className="text-[13px] text-ink-2">{s.label}</dt>
               <dd className="mt-1 flex items-baseline gap-2">
-                <span className="font-cond text-[28px] leading-none font-semibold">{fmtNum(s.value)}</span>
+                <span className="font-cond text-[28px] leading-none font-bold">{fmtNum(s.value)}</span>
                 <span className="text-[13px] text-ink-3">{pct(s.value, s.of)}</span>
               </dd>
             </div>
@@ -346,7 +346,7 @@ function StatsView({ id, stats, campaignStatus }: { id: string; stats: Stats; ca
 
       <div>
         <div className="mb-2 flex items-center justify-between gap-3">
-          <h2 className="font-cond text-[17px] font-semibold">Alıcılar</h2>
+          <h2 className="font-cond text-[17px] font-bold">Alıcılar</h2>
           <Select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="w-52" aria-label="Alıcı durumu">
             <option value="">Tüm durumlar</option>
             {Object.entries(RECIPIENT_STATUS).map(([k, v]) => (

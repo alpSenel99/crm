@@ -254,11 +254,11 @@ function Editor({ flow, meta }: { flow: Flow; meta: NodeTypesMeta | undefined })
     <div className="flex h-[calc(100dvh-52px)] flex-col lg:h-dvh">
       {/* Üst çubuk */}
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule bg-surface px-4 py-2.5">
-        <Link href="/akislar" className="rounded-[6px] p-1 text-ink-2 hover:bg-paper hover:text-ink" aria-label="Akış listesine dön">
+        <Link href="/akislar" className="rounded-[10px] p-1 text-ink-2 hover:bg-paper hover:text-ink" aria-label="Akış listesine dön">
           <ArrowLeft className="size-4" />
         </Link>
         <div className="min-w-0">
-          <h1 className="flex items-center gap-1.5 truncate font-cond text-[19px] leading-tight font-semibold">
+          <h1 className="flex items-center gap-1.5 truncate font-cond text-[19px] leading-tight font-bold">
             {flow.is_system ? <Lock className="size-3.5 text-ink-3" aria-label="Sistem akışı" /> : null}
             {flow.name}
           </h1>
@@ -324,7 +324,7 @@ function Editor({ flow, meta }: { flow: Flow; meta: NodeTypesMeta | undefined })
                     key={t}
                     type="button"
                     onClick={() => addNode(t)}
-                    className="flex items-center gap-2 rounded-[6px] border border-transparent px-2 py-1.5 text-left text-[13px] text-ink hover:border-rule hover:bg-paper"
+                    className="flex items-center gap-2 rounded-[10px] border border-transparent px-2 py-1.5 text-left text-[13px] text-ink hover:border-rule hover:bg-paper"
                   >
                     <span className="h-4 w-[3px] shrink-0 rounded-full" style={{ background: FAMILY[t].accent }} aria-hidden />
                     <Icon className="size-3.5 shrink-0 text-ink-2" aria-hidden />
@@ -421,7 +421,7 @@ function Editor({ flow, meta }: { flow: Flow; meta: NodeTypesMeta | undefined })
 function Checks({ errors, warnings, checking }: { errors: string[]; warnings: string[]; checking: boolean }) {
   return (
     <div className="flex flex-col gap-2">
-      <h2 className="flex items-center gap-2 font-cond text-[16px] font-semibold">
+      <h2 className="flex items-center gap-2 font-cond text-[16px] font-bold">
         Doğrulama {checking ? <Spinner label="" className="text-[12px]" /> : null}
       </h2>
       {errors.length === 0 && warnings.length === 0 ? (
@@ -492,7 +492,7 @@ function FlowPanel({
           save.mutate();
         }}
       >
-        <h2 className="font-cond text-[16px] font-semibold">Akış bilgileri</h2>
+        <h2 className="font-cond text-[16px] font-bold">Akış bilgileri</h2>
         <fieldset disabled={readOnly} className="flex flex-col gap-3">
           <Field label="Ad">
             <Input value={name} onChange={(e) => setName(e.target.value)} />
@@ -519,7 +519,7 @@ function FlowPanel({
         <p className="text-[12.5px] text-ink-3">Tetikleyiciyi düzenlemek için tuvaldeki başlangıç düğümünü seçin.</p>
       </form>
       <div className="flex flex-col gap-2">
-        <h2 className="font-cond text-[16px] font-semibold">Son çalıştırmalar</h2>
+        <h2 className="font-cond text-[16px] font-bold">Son çalıştırmalar</h2>
         {runs.isPending ? (
           <Spinner />
         ) : runs.error ? (

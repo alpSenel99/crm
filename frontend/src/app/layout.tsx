@@ -1,18 +1,19 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans, IBM_Plex_Sans_Condensed } from "next/font/google";
+import { Epilogue, IBM_Plex_Mono } from "next/font/google";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 
-const plex = IBM_Plex_Sans({
-  variable: "--font-plex",
+// Ink teması: her şey Epilogue; yalnızca sütunda karşılaştırılan kod ve kimlikler Plex Mono.
+const epilogue = Epilogue({
+  variable: "--font-epilogue",
   subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "500", "600", "700"],
 });
 
-const plexCond = IBM_Plex_Sans_Condensed({
-  variable: "--font-plex-cond",
+const plexMono = IBM_Plex_Mono({
+  variable: "--font-plex-mono",
   subsets: ["latin", "latin-ext"],
-  weight: ["500", "600"],
+  weight: ["400"],
 });
 
 export const metadata: Metadata = {
@@ -23,7 +24,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="tr" className={`${plex.variable} ${plexCond.variable} h-full antialiased`}>
+    <html lang="tr" className={`${epilogue.variable} ${plexMono.variable} h-full antialiased`}>
       <body className="min-h-full">
         <Providers>{children}</Providers>
       </body>

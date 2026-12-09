@@ -46,7 +46,7 @@ export function LoginForm() {
 
   return (
     <form onSubmit={submit} className="w-full max-w-[360px]" noValidate>
-      <h1 className="font-cond text-[28px] font-semibold">{mfaToken ? "Doğrulama kodu" : "Panele giriş"}</h1>
+      <h1 className="font-cond text-[28px] font-bold">{mfaToken ? "Doğrulama kodu" : "Panele giriş"}</h1>
       <p className="mt-1 mb-6 text-sm text-ink-2">
         {mfaToken
           ? "Doğrulama uygulamanızdaki 6 haneli kodu girin."

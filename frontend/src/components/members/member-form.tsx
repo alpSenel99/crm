@@ -117,7 +117,7 @@ export function MemberForm({
         <TagInput id="m-tags" value={v.tags} onChange={(x) => set({ tags: x })} suggestions={facets.data?.tags} />
       </Field>
       {creating ? (
-        <div className="rounded-[6px] border border-rule bg-paper/60 p-3">
+        <div className="rounded-[10px] border border-rule bg-paper/60 p-3">
           <Checkbox
             label="Üye WhatsApp üzerinden ileti almaya açık rıza verdi"
             checked={v.opt_in_status}

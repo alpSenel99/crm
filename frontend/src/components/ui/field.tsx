@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
 const control =
-  "w-full rounded-[6px] border border-rule bg-surface px-2.5 text-sm text-ink placeholder:text-ink-3 hover:border-ink-3 focus:border-compass focus:outline-none focus-visible:outline-none focus:ring-2 focus:ring-compass/20 disabled:bg-paper disabled:text-ink-3 aria-invalid:border-error";
+  "w-full rounded-[10px] border border-rule bg-surface px-2.5 text-sm text-ink placeholder:text-ink-3 hover:border-ink-3 focus:border-compass focus:outline-none focus-visible:outline-none focus:ring-2 focus:ring-compass/20 disabled:bg-paper-2 disabled:text-ink-3 aria-invalid:border-error";
 
 export function Input({ className, ...props }: React.ComponentProps<"input">) {
   return <input className={cn(control, "h-9", className)} {...props} />;
@@ -20,7 +20,7 @@ export function Select({ className, children, ...props }: React.ComponentProps<"
 }
 
 export function Label({ className, ...props }: React.ComponentProps<"label">) {
-  return <label className={cn("text-[13px] font-medium text-ink-2", className)} {...props} />;
+  return <label className={cn("text-[13px] font-semibold text-ink", className)} {...props} />;
 }
 
 export function Field({

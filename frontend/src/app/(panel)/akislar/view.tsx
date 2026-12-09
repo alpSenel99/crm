@@ -117,20 +117,21 @@ export function FlowsPage() {
 function CreateDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const router = useRouter();
   const [name, setName] = useState("");
-  const [key, setKey] = useState("");
+  const [words, setWords] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState(100);
+  // Virgülle ayrılmış kelimeler; büyük/küçük harf ve Türkçe karakter farkını backend zaten yok sayar.
+  const keywords = [...new Set(words.split(",").map((w) => w.trim()).filter(Boolean))];
   const create = useMutation({
     mutationFn: () =>
       unwrap(
         api.POST("/api/v1/flows", {
           body: {
             name,
-            key: key || null,
             description: description || null,
             priority,
-            trigger_config: emptyTrigger(),
-            draft_graph: starterGraph(),
+            trigger_config: { ...emptyTrigger(), keywords },
+            draft_graph: starterGraph(keywords),
           },
         }),
       ),
@@ -150,15 +151,20 @@ function CreateDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v:
             create.mutate();
           }}
         >
-          <Field label="Akış adı">
-            <Input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Örn. Etkinlik bilgi hattı" />
+          <Field label="Akış adı" htmlFor="nf-name">
+            <Input id="nf-name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Örn. Etkinlik bilgi hattı" />
           </Field>
-          <Field label="Anahtar (isteğe bağlı)" hint="Küçük harf, rakam ve alt çizgi; boş bırakılırsa addan üretilir.">
+          <Field
+            label="Hangi mesajla başlasın?"
+            htmlFor="nf-words"
+            hint="Üye bu kelimelerden birini yazınca akış başlar. Birden fazlaysa virgülle ayırın. Sonradan editörde değiştirebilir, şablon butonu da ekleyebilirsiniz."
+          >
             <Input
-              value={key}
-              pattern="^[a-z0-9_]{3,64}$"
-              onChange={(e) => setKey(e.target.value.toLowerCase())}
-              className="font-mono"
+              id="nf-words"
+              required
+              value={words}
+              onChange={(e) => setWords(e.target.value)}
+              placeholder="Örn. etkinlik, program, toplantı"
             />
           </Field>
           <Field label="Açıklama">
@@ -171,7 +177,7 @@ function CreateDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v:
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
               Vazgeç
             </Button>
-            <Button type="submit" variant="primary" disabled={create.isPending || !name.trim()}>
+            <Button type="submit" variant="primary" disabled={create.isPending || !name.trim() || keywords.length === 0}>
               Oluştur ve düzenle
             </Button>
           </DialogFooter>

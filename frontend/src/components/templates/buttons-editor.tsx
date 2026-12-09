@@ -26,7 +26,7 @@ export function ButtonsEditor({
   return (
     <div className="space-y-2">
       {value.map((b, i) => (
-        <div key={i} className="grid gap-2 rounded-[6px] border border-rule-2 p-2 sm:grid-cols-[150px_minmax(0,1fr)_auto]">
+        <div key={i} className="grid gap-2 rounded-[10px] border border-rule-2 p-2 sm:grid-cols-[150px_minmax(0,1fr)_auto]">
           <Select aria-label="Buton türü" value={b.type} disabled={disabled} onChange={(e) => set(i, { type: e.target.value as BtnType })}>
             {Object.entries(TYPE_LABEL).map(([k, l]) => (
               <option key={k} value={k}>
