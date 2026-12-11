@@ -160,6 +160,8 @@ DEFAULT_CATEGORY = "Diğer"
 CONTEXT_SEPARATOR = "\n---\n"
 MOCK_CONFIDENCE = 0.9
 MOCK_REPLY = "Talebinizi aldık ve ilgili birime ilettik, takip ediyoruz."
+# Sahte sağlayıcı yer bilgisini tahmin edemez; bu alanlara mesajın tamamını yazmak yerine boş bırakır
+MOCK_EMPTY_FIELDS = frozenset({"neighborhood", "location_text"})
 
 
 def guess_category(text: str) -> str:
@@ -203,6 +205,8 @@ class MockAiProvider:
 
     def _fill(self, schema: dict[str, Any], user: str, category: str, key: str) -> Any:
         if "anyOf" in schema:  # ilk null olmayan seçenek
+            if key in MOCK_EMPTY_FIELDS and any(b.get("type") == "null" for b in schema["anyOf"]):
+                return None
             branch = next((b for b in schema["anyOf"] if b.get("type") != "null"), schema["anyOf"][0])
             return self._fill(branch, user, category, key)
         enum = schema.get("enum")

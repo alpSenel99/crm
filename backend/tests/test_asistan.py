@@ -576,3 +576,12 @@ async def test_question_opens_no_complaint(db, bakirkoy, mock_client, mock_ai):
     assert await _run(db, conv2, mock_client, mock_ai) is None
     notes = await _notifications(db, bakirkoy["admin"])
     assert [n.link for n in notes] == [f"/gelen-kutusu?k={conv2.id}"]
+
+
+def test_neighborhood_only_from_official_list():
+    """Mahalle alanına yalnızca ilçenin resmî listesindeki ad yazılır; liste yoksa ya da metin cümleyse boş kalır."""
+    names = ["Yeşilköy", "Ataköy 7-8-9-10. Kısım"]
+    assert assistant._canonical_neighborhood("yeşilköy mahallesi", names) == "Yeşilköy"
+    assert assistant._canonical_neighborhood("Sokağımızdaki çöpler alınmıyor", names) is None
+    assert assistant._canonical_neighborhood("Yeşilköy'de sokak lambası yanmıyor", None) is None
+    assert assistant._canonical_neighborhood("Yeşilköy", None) is None

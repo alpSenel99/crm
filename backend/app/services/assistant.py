@@ -91,12 +91,11 @@ def _clean_str(value: Any) -> str | None:
 
 def _canonical_neighborhood(value: Any, names: list[str] | None) -> str | None:
     """Yapay zekânın yazdığı mahalle adını listedeki resmî ada çevirir; listede yoksa None.
-    Liste tanımlı değilse serbest metin kabul edilir."""
+    Liste tanımlı değilse None: yapay zekânın serbest yazdığı yer bilgisi location_text alanında kalır,
+    mahalle alanına yalnızca resmî listedeki adlar yazılır."""
     value = _clean_str(value)
-    if value is None:
+    if value is None or not names:
         return None
-    if not names:
-        return value
     low = tr_lower(value)
     for n in names:
         if tr_lower(n) == low:

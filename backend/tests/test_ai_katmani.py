@@ -282,3 +282,23 @@ async def test_nullable_fields_with_any_of(mock_ai):
         validate_schema({"mahalle": 3}, schema)
     r = await mock_ai.complete_json(system="s", user="Sokak lambası yanmıyor\n---\nKategoriler: çöp", schema=schema)
     assert isinstance(r.data["mahalle"], str) and "çöp" not in r.data["mahalle"]  # bağlam kısmı yok sayılır
+
+
+async def test_mock_provider_leaves_place_fields_empty():
+    """Sahte sağlayıcı mesajın tamamını mahalle ya da yer alanına yazmaz."""
+    from app.ai.provider import MockAiProvider
+
+    schema = {
+        "type": "object",
+        "properties": {
+            "neighborhood": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+            "location_text": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+            "summary": {"type": "string"},
+        },
+        "required": ["neighborhood", "location_text", "summary"],
+        "additionalProperties": False,
+    }
+    r = await MockAiProvider().complete_json(system="s", user="Yeşilköy'de sokak lambası yanmıyor", schema=schema)
+    assert r.data["neighborhood"] is None
+    assert r.data["location_text"] is None
+    assert r.data["summary"].startswith("Yeşilköy")
