@@ -156,6 +156,14 @@ docker compose --env-file .env.production -f docker-compose.prod.yml up -d --bui
 
 Panel için uçtan uca tarayıcı testleri: `frontend/` içinde `npm run e2e` (ayrıntı kılavuzda).
 
+## Şikâyet asistanı ve mercie e-posta
+
+WhatsApp'tan gelen şikâyetleri yapay zekâ destekli asistan karşılar (fotoğraf/video kanıtlarıyla), panelde
+**Şikâyetler** sayfasında görevli inceler, kuruma e-postayla iletir ve vatandaşa durum haberi gider. Ayarlar
+(yapay zekâ anahtarı, bütçe, otomatik cevap, SMTP, `sikayet_durumu` şablonu):
+**[docs/canliya-gecis.md](docs/canliya-gecis.md#şikâyet-asistanı-ve-e-posta)** · KVKK:
+[docs/kvkk-notlari.md](docs/kvkk-notlari.md#şikâyet-asistanı-ve-mercie-e-posta).
+
 ## Proje yapısı
 
 ```

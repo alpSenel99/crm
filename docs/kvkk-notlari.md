@@ -58,10 +58,26 @@ Siyasi parti üyeliği ve siyasi görüşe ilişkin veriler KVKK m.6 kapsamında
 | Panelde rıza durumu her listede metin ve işaretle gösterilir; kampanya başlatmadan önce rızasız kişi sayısı ayrıca belirtilir | `ConsentMark`, kampanya hazırlık kontrolleri |
 | Panel imajı root olmayan kullanıcıyla çalışır ve gizli anahtar içermez (backend adresi derleme argümanıdır) | `frontend/Dockerfile` |
 
+## Şikâyet asistanı ve mercie e-posta
+
+| Tedbir | Yer |
+|---|---|
+| Vatandaş mesajları yapay zekâ ile işlenir (şikâyeti anlama, kategori, kısa özet, cevap taslağı). Yapay zekâya vatandaşın adı ve telefonu gönderilmez; metindeki ad, telefon, e-posta, T.C. kimlik no ve IBAN maskelenir. Yapay zekâ hata verirse kaydedilen özet de maskelenir | `app/ai/redact.py`, `app/services/assistant.py` |
+| Gerçek WhatsApp hattında sahte (mock) yapay zekâyla uygulama açılmaz; aylık harcama sınırı vardır | `app/core/config.py`, `app/ai/usage.py` |
+| Mercie giden e-postada vatandaşın kimliği varsayılan olarak yer almaz. Ad ve telefon ancak görevli ekleyip vatandaşın iznini teyit ederse eklenir; bu seçim ve teyit denetim kaydına yazılır | `app/services/complaints.py`, `app/api/v1/complaints.py` |
+| Unutulma hakkı şikâyetleri de kapsar: özet, konum, mahalle, cevap ve e-posta taslakları silinir (kategori, durum, tarihler istatistik için kalır). Yalnızca bu kişiye ait gelen fotoğraf/videolar veritabanından ve diskten silinir | `app/services/members.py` (`anonymize`) |
+| KVKK veri dökümü şikâyetleri (kategori, durum, tarihler, özet, mahalle, konum) ve kanıt dosyası sayısını içerir | `app/services/members.py` (`kvkk_export`) |
+
+**Hukuk onayı gerekir:** Yapay zekâ sağlayıcısı (Anthropic) yurt dışındadır; maskelenmiş mesaj metni yurt
+dışına aktarılır. Aydınlatma metni bu işlemeyi ve aktarımı içerecek şekilde güncellenip hukuk biriminden onay
+alınmadan asistan gerçek hatta açılmamalıdır. Vatandaşa ilk mesajda yapay zekâ destekli asistanla yazıştığı
+ve istediği an "görevli" yazabileceği söylenir.
+
 ## Altyapı / hukuk ekibinin sorumluluğunda
 
 - VERBİS kaydı ve aydınlatma metinleri
 - Disk ve yedek şifrelemesi, yedeklerin saklama süresi
 - Veri saklama ve imha politikası (ör. denetim kayıtları için saklama süresi)
-- Yurt dışına aktarım değerlendirmesi: WhatsApp Cloud API mesajları Meta altyapısından geçer
+- Yurt dışına aktarım değerlendirmesi: WhatsApp Cloud API mesajları Meta altyapısından geçer; şikâyet
+  asistanının maskelenmiş metinleri yapay zekâ sağlayıcısına (Anthropic) gider
 - Meta'nın WhatsApp Business politikasının siyasi kuruluşlar için güncel durumunun yazılı teyidi

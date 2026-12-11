@@ -102,6 +102,58 @@ crm up -d --force-recreate backend worker beat
 Panelde **WhatsApp bağlantısı** sayfası her adımı kontrol eder. Meta'da kalıcı erişim anahtarı (System
 User token) kullanın; geçici anahtar 24 saatte biter.
 
+## Şikâyet asistanı ve e-posta
+
+Vatandaşın WhatsApp'tan yazdığı şikâyetleri yapay zekâ destekli asistan karşılar, şikâyet kaydı açar ve
+görevli panelde **Şikâyetler** sayfasından şikâyeti ilgili kuruma (mercie) e-postayla iletir. Aşağıdaki
+ayarlar `.env.production` dosyasındadır (`ops/env_olustur.py` hepsini yorumlarıyla yazar). Değiştirdikten
+sonra `crm up -d --force-recreate backend worker beat` çalıştırın.
+
+**Yapay zekâ**
+
+- `AI_PROVIDER=anthropic` ve `ANTHROPIC_API_KEY=` (Anthropic konsolundan alınan anahtar). Üretilen dosyada
+  anahtar boştur; hat mock iken uygulama böyle de açılır. `WHATSAPP_MOCK_MODE=false` yapmadan önce anahtarı
+  yazın: gerçek hatta anahtar yoksa ya da `AI_PROVIDER=mock` ise uygulama açılmaz (sahte yapay zekâ gerçek
+  vatandaşa cevap vermesin diye).
+- `AI_MONTHLY_BUDGET_USD=50`: aylık harcama sınırı (ABD doları, İstanbul saatiyle takvim ayı). Sınır dolunca
+  asistan yapay zekâyı çağırmaz; vatandaşa sabit "mesajınızı aldık" cevabı gider, şikâyet incelemeye düşer.
+  Harcama **Sistem sağlığı** sayfasında görünür.
+- `AI_MODEL`, `AI_PRICE_IN_PER_MTOK`, `AI_PRICE_OUT_PER_MTOK`: model ve milyon token başına fiyat (ABD
+  doları). Harcama bu fiyatlarla hesaplanır; modeli değiştirirseniz fiyatları da güncelleyin.
+- `ASSISTANT_AUTO_REPLY=false` **ilk hafta**: asistanın her cevabı taslak olarak bekler, görevli şikâyet
+  ekranından kontrol edip gönderir. Cevaplar bir hafta boyunca tutarlı çıkarsa `true` yapın; o zaman yalnızca
+  emin olduğu rutin cevapları kendisi gönderir, hassas ve belirsiz mesajlar yine görevliye düşer.
+
+**E-posta (SMTP)**
+
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_STARTTLS`: kurumsal e-posta
+  sağlayıcınızın bilgileri (587 için `SMTP_STARTTLS=true`, 465 için `false`). `SMTP_HOST` boşken gerçek
+  hatta şikâyet iletilemez; panel "E-posta (SMTP) yapılandırılmamış" hatası verir ve şikâyet değişmez.
+- Deneme gönderimi (adresi kendi adresinizle değiştirin):
+
+  ```bash
+  crm exec backend python -c "import asyncio; from app.core.config import get_settings; \
+  from app.services.mailer import AioSmtpMailer; \
+  print(asyncio.run(AioSmtpMailer(get_settings()).send(to='siz@ornek.org', subject='CRM SMTP denemesi', body='Deneme', attachments=[])))"
+  ```
+
+  Ekrana `<...@...>` biçiminde bir ileti kimliği yazılır ve e-posta gelir. Hata çıkarsa kullanıcı adı,
+  parola, port ve STARTTLS ayarını kontrol edin. Ardından panelde kendi adresinizle bir deneme merciisi açıp
+  bir deneme şikâyetini iletin.
+
+**Vatandaşa durum haberi**
+
+- Şikâyet iletildiğinde, cevaplandığında ya da çözüldüğünde vatandaşa haber gider. 24 saatlik görüşme
+  penceresi açıksa düz metin, kapalıysa `sikayet_durumu` şablonu kullanılır.
+- Panelde **Şablonlar** sayfasında `sikayet_durumu` şablonunu açıp **Meta onayına gönder** deyin. Şablon
+  onaylanana kadar pencere dışındaki haberler gönderilemez: durum yine değişir, panel yalnızca bir uyarı
+  gösterir ve hata denetim kaydına yazılır.
+
+**Bölge**
+
+- `WHATSAPP_DEFAULT_DISTRICT=İstanbul/Bakırköy`: bölgesi bilinmeyen kişiler bu numaraya yazdığında bu
+  ilçeye düşer (şikâyetler bu ilçenin yöneticilerine gider). Boş bırakılırsa kapalıdır.
+
 ## 6. Yedekleme
 
 `backup` servisi her gün veritabanının ve yüklenen medya dosyalarının yedeğini sunucudaki `./backups`
@@ -210,5 +262,7 @@ Varsayılan olarak bilgisayardaki Chrome kullanılır. Başka adres için `E2E_B
 - [ ] İlk yedek alındı (`yedek liste`) ve bir geri yükleme denemesi yapıldı
 - [ ] Yedekler sunucu dışına kopyalanıyor
 - [ ] Sunucu dışından çalışma süresi izleme kuruldu
-- [ ] Meta: kalıcı erişim anahtarı, webhook doğrulandı, şablonlar onaylandı
+- [ ] Meta: kalıcı erişim anahtarı, webhook doğrulandı, şablonlar (`sikayet_durumu` dahil) onaylandı
+- [ ] Şikâyet asistanı: `ANTHROPIC_API_KEY` yazıldı, ilk hafta `ASSISTANT_AUTO_REPLY=false`
+- [ ] SMTP ayarlandı ve deneme e-postası geldi
 - [ ] KVKK: aydınlatma metni ve açık rıza metinleri hukuk biriminden onaylı
