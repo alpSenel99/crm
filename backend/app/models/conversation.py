@@ -57,6 +57,8 @@ class Conversation(UUIDPk, Timestamps, Base):
     bot_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     last_inbound_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_message_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    # Yapay zekâ asistanının tanıtım cümlesinin gönderildiği an (bir kez gönderilir)
+    assistant_intro_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Message(UUIDPk, CreatedAt, Base):

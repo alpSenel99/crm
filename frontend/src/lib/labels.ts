@@ -83,3 +83,13 @@ export const MEMBERSHIP: Record<string, string> = {
   PASSIVE: "Pasif üye",
   PROSPECT: "Aday",
 };
+
+export const COMPLAINT_STATUS: Record<string, { label: string; tone: Tone }> = {
+  NEW: { label: "Yeni", tone: "compass" },
+  FORWARDED: { label: "İletildi", tone: "compass" },
+  REPLIED: { label: "Cevap geldi", tone: "warn" },
+  RESOLVED: { label: "Çözüldü", tone: "consent" },
+  CLOSED: { label: "Kapatıldı", tone: "outline" },
+};
+
+export const URGENCY_LABEL: Record<string, string> = { LOW: "Düşük", NORMAL: "Normal", HIGH: "Acil" };

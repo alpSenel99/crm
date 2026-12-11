@@ -3,6 +3,7 @@
 from app.db.base import Base
 from app.models.ai import AiUsage
 from app.models.campaign import Campaign, CampaignRecipient
+from app.models.complaint import Authority, Complaint
 from app.models.conversation import Conversation, InternalNote, Message, WebhookEvent
 from app.models.flow import Flow, FlowRun
 from app.models.member import (
@@ -23,8 +24,10 @@ __all__ = [
     "Base",
     "AiUsage",
     "AuditLog",
+    "Authority",
     "Campaign",
     "CampaignRecipient",
+    "Complaint",
     "ConsentEvent",
     "Conversation",
     "District",

@@ -137,6 +137,36 @@ class TaskStatus(enum.StrEnum):
     DONE = "DONE"
 
 
+class ComplaintStatus(enum.StrEnum):
+    NEW = "NEW"
+    FORWARDED = "FORWARDED"
+    REPLIED = "REPLIED"
+    RESOLVED = "RESOLVED"
+    CLOSED = "CLOSED"
+
+
+COMPLAINT_STATUS_LABELS_TR: dict[ComplaintStatus, str] = {
+    ComplaintStatus.NEW: "Yeni",
+    ComplaintStatus.FORWARDED: "İletildi",
+    ComplaintStatus.REPLIED: "Cevap geldi",
+    ComplaintStatus.RESOLVED: "Çözüldü",
+    ComplaintStatus.CLOSED: "Kapatıldı",
+}
+
+
+class Urgency(enum.StrEnum):
+    LOW = "LOW"
+    NORMAL = "NORMAL"
+    HIGH = "HIGH"
+
+
+URGENCY_LABELS_TR: dict[Urgency, str] = {
+    Urgency.LOW: "Düşük",
+    Urgency.NORMAL: "Normal",
+    Urgency.HIGH: "Acil",
+}
+
+
 def pg_enum(enum_cls: type[enum.Enum], name: str) -> SAEnum:
     """Değerleri (name değil value) saklayan native PostgreSQL enum."""
     return SAEnum(

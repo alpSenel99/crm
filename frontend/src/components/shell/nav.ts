@@ -6,6 +6,7 @@ import {
   GitBranch,
   HeartPulse,
   Inbox,
+  Landmark,
   type LucideIcon,
   Megaphone,
   MessageCircle,
@@ -42,6 +43,7 @@ export const NAV: { label: string; items: NavItem[] }[] = [
     items: [
       { href: "/sablonlar", label: "Şablonlar", icon: FileText, perm: "template:read" },
       { href: "/kampanyalar", label: "Kampanyalar", icon: Megaphone, perm: "campaign:read" },
+      { href: "/merciler", label: "Merciler", icon: Landmark, perm: "authority:manage" },
       { href: "/akislar", label: "Karar ağaçları", icon: GitBranch, perm: "flow:read" },
       { href: "/simulator", label: "WhatsApp simülatörü", icon: MessageSquareDashed, perm: "inbox:assign" },
     ],

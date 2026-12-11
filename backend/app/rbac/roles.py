@@ -27,6 +27,9 @@ class Perm(enum.StrEnum):
     USER_MANAGE = "user:manage"
     AUDIT_READ = "audit:read"
     REPORT_READ = "report:read"
+    COMPLAINT_READ = "complaint:read"
+    COMPLAINT_MANAGE = "complaint:manage"
+    AUTHORITY_MANAGE = "authority:manage"
     SYSTEM_READ = "system:read"  # Meta bağlantı durumu gibi sistem ayarları; yalnızca merkez
 
 
@@ -45,13 +48,16 @@ _REGIONAL_ADMIN = {
     Perm.USER_READ,
     Perm.USER_MANAGE,
     Perm.REPORT_READ,
+    Perm.COMPLAINT_READ,
+    Perm.COMPLAINT_MANAGE,
+    Perm.AUTHORITY_MANAGE,
 }
 
 ROLE_PERMISSIONS: dict[UserRole, frozenset[Perm]] = {
     UserRole.SUPER_ADMIN: frozenset(Perm),
     UserRole.PROVINCE_ADMIN: frozenset(_REGIONAL_ADMIN | {Perm.MEMBER_DELETE, Perm.KVKK_ERASE, Perm.AUDIT_READ}),
     UserRole.DISTRICT_ADMIN: frozenset(_REGIONAL_ADMIN),
-    UserRole.VOLUNTEER: frozenset({Perm.MEMBER_READ, Perm.INBOX_READ, Perm.INBOX_REPLY}),
+    UserRole.VOLUNTEER: frozenset({Perm.MEMBER_READ, Perm.INBOX_READ, Perm.INBOX_REPLY, Perm.COMPLAINT_READ}),
 }
 
 # Hangi rol hangi rolleri oluşturabilir/yönetebilir

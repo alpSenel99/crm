@@ -11,11 +11,13 @@ from __future__ import annotations
 
 from typing import Any, Protocol
 
-from sqlalchemy import Select, false, select
+from sqlalchemy import Select, and_, false, or_, select
 
 from app.models import (
     AuditLog,
+    Authority,
     Campaign,
+    Complaint,
     Conversation,
     District,
     Event,
@@ -46,6 +48,7 @@ REGIONAL_MODELS: tuple[type, ...] = (
     ImportJob,
     Campaign,
     Conversation,
+    Complaint,
     Task,
     AuditLog,
     User,
@@ -74,6 +77,9 @@ def scope_query(stmt: Select[Any], model: Any, user: Principal) -> Select[Any]:
             return stmt.where(District.province_id == user.province_id)
         return stmt.where(District.id == user.district_id)
 
+    if model is Authority:
+        return _authority_filter(stmt, user)
+
     if user.role == UserRole.VOLUNTEER:
         return _volunteer_filter(stmt, model, user)
 
@@ -83,11 +89,29 @@ def scope_query(stmt: Select[Any], model: Any, user: Principal) -> Select[Any]:
     raise NotImplementedError(f"{model.__name__} için kapsam kuralı tanımlı değil")
 
 
+def _authority_filter(stmt: Select[Any], user: Principal) -> Select[Any]:
+    """Mercii kapsamı: genel (bölgesiz) olanlar herkese; ayrıca kullanıcının bölgesini kapsayan
+    veya onun içinde kalan merciiler. (Üst kapsam ilçe yöneticisine de görünür.)"""
+    if user.role == UserRole.PROVINCE_ADMIN:
+        return stmt.where(or_(Authority.province_id.is_(None), Authority.province_id == user.province_id))
+    if user.role == UserRole.DISTRICT_ADMIN:
+        return stmt.where(
+            or_(
+                Authority.province_id.is_(None),
+                Authority.district_id == user.district_id,
+                and_(Authority.province_id == user.province_id, Authority.district_id.is_(None)),
+            )
+        )
+    return stmt.where(false())
+
+
 def _volunteer_filter(stmt: Select[Any], model: Any, user: Principal) -> Select[Any]:
     if model is Conversation:
         return stmt.where(Conversation.assigned_user_id == user.id)
     if model is Task:
         return stmt.where(Task.assigned_user_id == user.id)
+    if model is Complaint:
+        return stmt.where(Complaint.assigned_user_id == user.id)
     if model is Member:
         assigned_members = select(Conversation.member_id).where(Conversation.assigned_user_id == user.id)
         return stmt.where(Member.id.in_(assigned_members))

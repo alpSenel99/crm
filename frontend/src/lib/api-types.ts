@@ -1399,6 +1399,58 @@ export interface paths {
         patch: operations["update_application_api_v1_volunteer_applications__app_id__patch"];
         trace?: never;
     };
+    "/api/v1/authorities/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Şikâyet kategorileri */
+        get: operations["categories_api_v1_authorities_categories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/authorities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Merciler (bölge kapsamlı) */
+        get: operations["list_authorities_api_v1_authorities_get"];
+        put?: never;
+        /** Mercii ekle */
+        post: operations["create_authority_api_v1_authorities_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/authorities/{authority_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Mercii güncelle */
+        patch: operations["update_authority_api_v1_authorities__authority_id__patch"];
+        trace?: never;
+    };
     "/api/v1/reports/overview": {
         parameters: {
             query?: never;
@@ -1562,6 +1614,78 @@ export interface components {
             created_at: string;
             /** Actor Name */
             actor_name?: string | null;
+        };
+        /** AuthorityIn */
+        AuthorityIn: {
+            /** Name */
+            name: string;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Categories */
+            categories?: string[];
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Province Id */
+            province_id?: number | null;
+            /** District Id */
+            district_id?: number | null;
+        };
+        /** AuthorityOut */
+        AuthorityOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Email */
+            email: string;
+            /** Categories */
+            categories: string[];
+            /** Notes */
+            notes: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /** Province Id */
+            province_id: number | null;
+            /** District Id */
+            district_id: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AuthorityUpdate */
+        AuthorityUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Categories */
+            categories?: string[] | null;
+            /** Notes */
+            notes?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Province Id */
+            province_id?: number | null;
+            /** District Id */
+            district_id?: number | null;
         };
         /** Body_import_file_api_v1_members_import_post */
         Body_import_file_api_v1_members_import_post: {
@@ -1730,6 +1854,11 @@ export interface components {
             button_params?: {
                 [key: string]: string;
             };
+        };
+        /** ComplaintCategoriesOut */
+        ComplaintCategoriesOut: {
+            /** Categories */
+            categories: string[];
         };
         /** ConfigItem */
         ConfigItem: {
@@ -6274,6 +6403,114 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VolunteerApplicationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    categories_api_v1_authorities_categories_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplaintCategoriesOut"];
+                };
+            };
+        };
+    };
+    list_authorities_api_v1_authorities_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthorityOut"][];
+                };
+            };
+        };
+    };
+    create_authority_api_v1_authorities_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthorityIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthorityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_authority_api_v1_authorities__authority_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                authority_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthorityUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthorityOut"];
                 };
             };
             /** @description Validation Error */
