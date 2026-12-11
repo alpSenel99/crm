@@ -8,7 +8,6 @@ metin çağıran tarafta `redact` ile maskelenmiş olmalıdır; harcama `app.ai.
 from __future__ import annotations
 
 import json
-import logging
 from typing import Any, Protocol
 
 import anthropic
@@ -16,8 +15,6 @@ from pydantic import BaseModel
 
 from app.core.config import Settings, get_settings
 from app.utils.turkish import tr_lower
-
-log = logging.getLogger("app.ai")
 
 REQUEST_TIMEOUT_SEC = 30.0
 MAX_TOKENS = 16000
@@ -115,6 +112,8 @@ class AnthropicProvider:
             raise AiError(f"Yapay zekâ servisi hata döndü (HTTP {e.status_code}).") from e
         except anthropic.APIConnectionError as e:  # zaman aşımı da buna dahil
             raise AiError(f"Yapay zekâ servisine ulaşılamadı ({type(e).__name__}).") from e
+        except anthropic.APIError as e:  # cevap doğrulama hatası ve diğer tüm SDK hataları
+            raise AiError(f"Yapay zekâ servisi beklenmeyen hata verdi ({type(e).__name__}).") from e
 
         if resp.stop_reason == "refusal":
             raise AiError("Yapay zekâ isteği reddetti.")

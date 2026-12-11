@@ -52,8 +52,16 @@ def test_redact_names_case_and_turkish_insensitive():
     assert redact("ISMAIL ışık geldi", names=names) == "[AD] [AD] geldi"
     assert redact("ismail isik, İSMAİL IŞIK", names=names) == "[AD] [AD], [AD] [AD]"
     assert redact("Ismail'in evi", names=names) == "[AD]'in evi"
-    # kelime içinde geçen parça maskelenmez
-    assert redact("Işıklar yandı", names=names) == "Işıklar yandı"
+    # başında harf olan ya da 5 harften uzun ekle devam eden kelime maskelenmez
+    assert redact("Kişmail Ismailoğulları", names=names) == "Kişmail Ismailoğulları"
+
+
+def test_redact_names_with_suffix():
+    names = ["Ayşe Yılmaz"]
+    assert redact("Ayşeye ve Yılmazlar'a sorduk", names=names) == "[AD] ve [AD]'a sorduk"
+    assert redact("AYSENIN evi", names=names) == "[AD] evi"
+    # 2 harflik ad parçası yalnızca tam kelime olarak maskelenir
+    assert redact("Ek ekmek", names=["Ek"]) == "[AD] ekmek"
 
 
 def test_redact_phone_variants():
@@ -61,6 +69,21 @@ def test_redact_phone_variants():
     assert redact("05321234567", names=[]) == "[TELEFON]"
     assert redact("(0212) 555 11 22", names=[]) == "[TELEFON]"
     assert redact("Kapı no 12, daire 3", names=[]) == "Kapı no 12, daire 3"
+    assert redact("0555  111 22 33", names=[]) == "[TELEFON]"
+    assert redact("05 55 111 22 33", names=[]) == "[TELEFON]"
+    assert redact("0555-111-22-33 / 0 555 111 2233", names=[]) == "[TELEFON] / [TELEFON]"
+    assert redact("kapı 12 0555 111 22 33", names=[]) == "kapı 12 [TELEFON]"
+
+
+def test_redact_iban_variants():
+    assert redact("TR 33 0006 1005 1978 6457 8413 26", names=[]) == "[IBAN]"
+    assert redact("TR33-0006-1005-1978-6457-8413-26 hesabı", names=[]) == "[IBAN] hesabı"
+    assert redact("tr330006100519786457841326", names=[]) == "[IBAN]"
+
+
+def test_redact_email_with_turkish_letters():
+    assert redact("AYŞE@ornek.com", names=[]) == "[EPOSTA]"
+    assert redact("ayşe.yılmaz@ornek.com.tr yazın", names=["Ayşe Yılmaz"]) == "[EPOSTA] yazın"
 
 
 def test_redact_tc_checksum():
@@ -68,6 +91,9 @@ def test_redact_tc_checksum():
     assert redact("10000000147", names=[]) == "10000000147"  # 11. hane tutmuyor
     assert redact("10000000156", names=[]) == "10000000156"  # 10. hane tutmuyor
     assert redact("00000000000", names=[]) == "00000000000"  # ilk hane 0 olamaz
+    assert redact("TC: 100 000 001 46", names=[]) == "TC: [TC]"
+    assert redact("100-000-001-46", names=[]) == "[TC]"
+    assert redact("123 456 789 01", names=[]) == "123 456 789 01"  # aralıklı ama sağlaması tutmuyor
 
 
 # ------------------------------------------------------------------ sağlayıcı seçimi ve mock
@@ -155,6 +181,25 @@ async def test_anthropic_provider_parses_json_and_counts_tokens():
     p = _provider(_anthropic_reply("", stop_reason="refusal"), [])
     with pytest.raises(AiError):
         await p.complete_json(system="s", user="u", schema=SCHEMA)
+
+
+async def test_anthropic_provider_wraps_every_sdk_error(monkeypatch):
+    p = _provider(_anthropic_reply("{}"), [])
+    req = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
+    errors = [
+        anthropic.APIResponseValidationError(httpx2.Response(200, request=req), None, message="bozuk"),
+        anthropic.APIError("genel hata", req, body=None),
+        anthropic.APIConnectionError(request=req),
+        anthropic.APIStatusError("sunucu", response=httpx2.Response(529, request=req), body=None),
+    ]
+    for err in errors:
+
+        async def boom(*args, _err=err, **kwargs):
+            raise _err
+
+        monkeypatch.setattr(p.client.beta.messages, "create", boom)
+        with pytest.raises(AiError):
+            await p.complete_json(system="s", user="u", schema=SCHEMA)
 
 
 def test_settings_require_key_for_anthropic_in_production():
