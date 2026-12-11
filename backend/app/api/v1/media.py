@@ -7,9 +7,10 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 
-from app.api.deps import DB, Meta, require
-from app.models import MediaAsset, User
+from app.api.deps import DB, CurrentUser, Meta, require
+from app.models import Conversation, MediaAsset, Message, User
 from app.rbac.roles import Perm
+from app.rbac.scoping import scope_query
 from app.schemas.messaging import MediaOut, MediaUploadOut
 from app.services import audit
 from app.services.media import MAX_VIDEO_BYTES, MediaValidationError, media_path, store_media
@@ -45,14 +46,45 @@ async def upload(
 
 @router.get("", response_model=list[MediaOut], summary="Yüklenen medyalar")
 async def list_media(db: DB, user: Reader):
-    return (await db.execute(select(MediaAsset).order_by(MediaAsset.created_at.desc()).limit(200))).scalars().all()
+    return (
+        (
+            await db.execute(
+                select(MediaAsset).where(MediaAsset.source == "staff").order_by(MediaAsset.created_at.desc()).limit(200)
+            )
+        )
+        .scalars()
+        .all()
+    )
 
 
 @router.get("/{media_id}/file", summary="Medya dosyasını indir/önizle")
-async def get_file(media_id: uuid.UUID, db: DB, user: Reader):
+async def get_file(media_id: uuid.UUID, db: DB, user: CurrentUser):
     asset = await db.get(MediaAsset, media_id)
     if asset is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Medya bulunamadı.")
+    if asset.source == "inbound":
+        # Vatandaş dosyası: yalnızca ilgili konuşmayı görebilen gelen kutusu kullanıcıları açabilir
+        visible = None
+        try:
+            await require(Perm.INBOX_READ)(user)
+        except HTTPException:
+            pass
+        else:
+            visible = (
+                await db.execute(
+                    scope_query(
+                        select(Message.id).join(Conversation, Conversation.id == Message.conversation_id),
+                        Conversation,
+                        user,
+                    )
+                    .where(Message.content["asset_id"].astext == str(asset.id))
+                    .limit(1)
+                )
+            ).first()
+        if visible is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Medya bulunamadı.")
+    else:
+        await require(Perm.TEMPLATE_READ)(user)
     path = media_path(asset)
     if not path.exists():
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Dosya diskte bulunamadı.")

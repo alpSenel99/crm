@@ -198,6 +198,7 @@ async def _fetch(db: AsyncSession, message_id: uuid.UUID, client: Any = None) ->
             created_by=None,
             for_template_example=False,
             upload_to_meta=False,
+            source="inbound",
         )
     except MediaValidationError as e:
         await _mark_media_error(db, msg, str(e))
@@ -205,31 +206,39 @@ async def _fetch(db: AsyncSession, message_id: uuid.UUID, client: Any = None) ->
     msg.content = {k: v for k, v in msg.content.items() if k != "media_error"} | {"asset_id": str(asset.id)}
 
 
+async def _run_fetch(db: AsyncSession, message_id: uuid.UUID, client: Any, *, final: bool) -> Exception | None:
+    """`_fetch`'i çalıştırır. Beklenmeyen/geçici her hata döndürülür (tekrar denenmek üzere); son denemede ise
+    `media_error` yazılır ki mesaj sonsuza dek "Dosya alınıyor…" durumunda kalmasın."""
+    from app.models import Message
+
+    try:
+        await _fetch(db, message_id, client)
+        await db.commit()
+        return None
+    except Exception as e:
+        await db.rollback()
+        log.error("Gelen medya alınamadı (%s): %s", type(e).__name__, message_id)  # token/adres loglanmaz
+        if not final:
+            return e
+    msg = await db.get(Message, message_id)
+    if msg is not None:
+        await _mark_media_error(db, msg, MEDIA_TEMP_FAILED)
+    await db.commit()
+    return None
+
+
 @celery_app.task(
     name="media.fetch_inbound", bind=True, acks_late=True, ignore_result=True, max_retries=MEDIA_MAX_RETRIES
 )
 def fetch_inbound_media(self, message_id: str) -> None:
-    from app.models import Message
-    from app.whatsapp.errors import WhatsAppApiError
-
     mid = uuid.UUID(message_id)
+    final = self.request.retries >= MEDIA_MAX_RETRIES
 
-    async def go(maker: async_sessionmaker[AsyncSession]) -> WhatsAppApiError | None:
+    async def go(maker: async_sessionmaker[AsyncSession]) -> Exception | None:
         client, http = _make_client()
         try:
             async with maker() as db:
-                try:
-                    await _fetch(db, mid, client)
-                except WhatsAppApiError as e:
-                    if self.request.retries < MEDIA_MAX_RETRIES:
-                        return e
-                    msg = await db.get(Message, mid)
-                    if msg is not None:
-                        await _mark_media_error(db, msg, MEDIA_TEMP_FAILED)
-                    await db.commit()
-                    return None
-                await db.commit()
-                return None
+                return await _run_fetch(db, mid, client, final=final)
         finally:
             if http is not None:
                 await http.aclose()

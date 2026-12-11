@@ -37,6 +37,8 @@ class MediaAsset(UUIDPk, CreatedAt, Base):
     height: Mapped[int | None] = mapped_column(Integer)
     duration_sec: Mapped[float | None] = mapped_column(Numeric(10, 2))
     sha256: Mapped[str] = mapped_column(Text, index=True)
+    # staff: personelin yüklediği (şablon/kampanya kitaplığı); inbound: vatandaşın WhatsApp'tan gönderdiği
+    source: Mapped[str] = mapped_column(Text, default="staff", server_default="staff")
     storage_path: Mapped[str] = mapped_column(Text)
     meta_media_id: Mapped[str | None] = mapped_column(Text)
     meta_media_uploaded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

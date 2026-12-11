@@ -87,11 +87,16 @@ async def store_media(
     created_by: uuid.UUID | None,
     for_template_example: bool = True,
     upload_to_meta: bool = True,
+    source: str = "staff",
 ) -> tuple[MediaAsset, MediaInfo]:
     info = inspect_media(data)
     digest = hashlib.sha256(data).hexdigest()
 
-    existing = (await db.execute(select(MediaAsset).where(MediaAsset.sha256 == digest))).scalars().first()
+    existing = (
+        (await db.execute(select(MediaAsset).where(MediaAsset.sha256 == digest, MediaAsset.source == source)))
+        .scalars()
+        .first()
+    )
     if existing is not None:
         info.warnings.append("Bu dosya daha önce yüklenmiş; mevcut kayıt kullanıldı.")
         return existing, info
@@ -110,6 +115,7 @@ async def store_media(
         width=info.width,
         height=info.height,
         sha256=digest,
+        source=source,
         storage_path=str(rel).replace("\\", "/"),
         created_by=created_by,
     )

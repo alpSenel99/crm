@@ -8,12 +8,15 @@ from pathlib import Path
 
 import pytest
 from PIL import Image
+from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.models import MediaAsset, Message
+from app.models.enums import UserRole
 from app.whatsapp import webhook_payloads as wp
 from app.whatsapp.errors import WhatsAppApiError
 from app.workers import tasks
+from tests.conftest import login, make_user
 from tests.helpers import post_signed, rand_phone
 
 
@@ -101,3 +104,93 @@ async def test_webhook_enqueues_only_media_messages(client, db, queued):
     assert queued == []
     await post_signed(client, wp.inbound_message(rand_phone(), kind="video", media_id="v1", mime_type="video/mp4"))
     assert len(queued) == 1
+
+
+async def test_final_failure_writes_media_error(client, db, mock_client, queued):
+    mid = await _send(client, db, queued, "gecici")
+
+    async def boom(media_id):
+        raise OSError("disk dolu")  # beklenmeyen hata da geçici sayılır
+
+    mock_client.download_media = boom
+    err = await tasks._run_fetch(db, mid, mock_client, final=False)
+    assert isinstance(err, OSError)
+    db.expire_all()
+    assert "media_error" not in (await db.get(Message, mid)).content
+
+    assert await tasks._run_fetch(db, mid, mock_client, final=True) is None
+    db.expire_all()
+    assert (await db.get(Message, mid)).content["media_error"] == tasks.MEDIA_TEMP_FAILED
+
+
+@pytest.mark.parametrize("retries,countdown", [(0, 30), (1, 60), (2, 120)])
+def test_task_retries_with_exponential_countdown(monkeypatch, retries, countdown):
+    class Retried(Exception):
+        pass
+
+    seen: dict = {}
+
+    def fake_retry(*, exc, countdown):
+        seen["countdown"] = countdown
+        return Retried()
+
+    monkeypatch.setattr(tasks, "_run_async", lambda fn: WhatsAppApiError("geçici", status_code=503))
+    monkeypatch.setattr(tasks.fetch_inbound_media, "retry", fake_retry)
+    result = tasks.fetch_inbound_media.apply(args=[str(uuid.uuid4())], retries=retries)
+    assert result.failed() and seen["countdown"] == countdown
+
+
+def test_task_final_attempt_does_not_retry(monkeypatch):
+    finals: list[bool] = []
+
+    def fake_run_async(fn):
+        return None
+
+    monkeypatch.setattr(tasks, "_run_async", fake_run_async)
+    monkeypatch.setattr(tasks.fetch_inbound_media, "retry", lambda **kw: pytest.fail("tekrar denenmemeli"))
+    res = tasks.fetch_inbound_media.apply(args=[str(uuid.uuid4())], retries=tasks.MEDIA_MAX_RETRIES)
+    assert res.successful() and finals == []
+
+
+# ------------------------------------------------------------------ kapsam ve kitaplık
+async def test_inbound_asset_hidden_from_library_and_scoped_by_district(client, db, ctx, mock_client, queued):
+    from app.models import Conversation, Member
+    from tests.conftest import auth
+
+    mock_client.media["scoped"] = (_png("green"), "image/png")
+    phone = rand_phone()
+    kadikoy_id, cankaya_id = ctx["kadikoy"].id, ctx["cankaya"].id
+    db.add(Member(full_name="Kadıköylü", search_key="kadikoylu", phone=phone, province_id=34, district_id=kadikoy_id))
+    await db.commit()
+    r = await post_signed(client, wp.inbound_message(phone, kind="image", media_id="scoped", mime_type="image/png"))
+    assert r.status_code == 200
+    mid = uuid.UUID(queued[-1])
+    await _fetch(db, mid, mock_client)
+    asset_id = (await db.get(Message, mid)).content["asset_id"]
+    assert (await db.get(MediaAsset, uuid.UUID(asset_id))).source == "inbound"
+    conv = (
+        await db.execute(select(Conversation).where(Conversation.id == (await db.get(Message, mid)).conversation_id))
+    ).scalar_one()
+    assert conv.district_id == kadikoy_id
+
+    t = ctx["tokens"]
+    listing = await client.get("/api/v1/media", headers=auth(t["super"]))
+    assert asset_id not in {m["id"] for m in listing.json()}
+
+    same = await client.get(f"/api/v1/media/{asset_id}/file", headers=auth(t["ilce_kad"]))
+    assert same.status_code == 200 and same.headers["content-type"] == "image/png"
+    assert (await client.get(f"/api/v1/media/{asset_id}/file", headers=auth(t["super"]))).status_code == 200
+    other = await make_user(db, UserRole.DISTRICT_ADMIN, province_id=6, district_id=cankaya_id)
+    other_token = await login(client, other.email)
+    assert (await client.get(f"/api/v1/media/{asset_id}/file", headers=auth(other_token))).status_code == 404
+
+
+async def test_dedup_does_not_cross_sources(db, mock_client):
+    from app.services.media import store_media
+
+    data = _png("yellow")
+    inbound, _ = await store_media(
+        db, mock_client, data, "x.png", created_by=None, source="inbound", upload_to_meta=False
+    )
+    staff, _ = await store_media(db, mock_client, data, "x.png", created_by=None)
+    assert inbound.id != staff.id and staff.source == "staff"
