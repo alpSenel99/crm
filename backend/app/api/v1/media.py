@@ -5,11 +5,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from app.api.deps import DB, CurrentUser, Meta, require
-from app.models import Conversation, MediaAsset, Message, User
-from app.rbac.roles import Perm
+from app.models import Complaint, Conversation, MediaAsset, Message, User
+from app.rbac.roles import Perm, has_permission
 from app.rbac.scoping import scope_query
 from app.schemas.messaging import MediaOut, MediaUploadOut
 from app.services import audit
@@ -78,6 +78,26 @@ async def get_file(media_id: uuid.UUID, db: DB, user: CurrentUser):
                         user,
                     )
                     .where(Message.content["asset_id"].astext == str(asset.id))
+                    .limit(1)
+                )
+            ).first()
+        if visible is None and has_permission(user.role, Perm.COMPLAINT_READ):
+            # Şikâyet ataması, o şikâyetin kanıtlarını ve konuşmasındaki dosyaları okuma izni verir
+            in_assigned_conv = (
+                select(Message.id)
+                .where(
+                    Message.conversation_id == Complaint.conversation_id,
+                    Message.content["asset_id"].astext == str(asset.id),
+                )
+                .exists()
+            )
+            visible = (
+                await db.execute(
+                    select(Complaint.id)
+                    .where(
+                        Complaint.assigned_user_id == user.id,
+                        or_(Complaint.evidence_asset_ids.contains([asset.id]), in_assigned_conv),
+                    )
                     .limit(1)
                 )
             ).first()

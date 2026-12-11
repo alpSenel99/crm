@@ -733,7 +733,7 @@ async def test_inbox_scope_reply_assign_resolve(client, db, ctx, mock_client):
 
     vol = auth(tk["gonullu"])
     notes = (await client.get("/api/v1/notifications", params={"unread": True}, headers=vol)).json()
-    assert any(n["link"] == f"/inbox/{conv_id}" for n in notes)
+    assert any(n["link"] == f"/gelen-kutusu?k={conv_id}" for n in notes)
     assert (await client.post("/api/v1/notifications/read-all", headers=vol)).json()["updated"] >= 1
     d = (await client.get(f"/api/v1/inbox/conversations/{conv_id}", headers=vol)).json()
     assert "*" in d["member"]["phone"] and d["messages"][0]["content"]["text"] == "Bir sorum var"

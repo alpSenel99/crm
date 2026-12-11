@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from app.api.deps import DB, CurrentUser, Meta, require
 from app.core.logging import mask_phone
 from app.models import (
+    Complaint,
     Conversation,
     Flow,
     FlowRun,
@@ -26,7 +27,7 @@ from app.models import (
     VolunteerApplication,
 )
 from app.models.enums import ConversationStatus, FlowRunStatus, MessageType, UserRole
-from app.rbac.roles import Perm
+from app.rbac.roles import Perm, has_permission
 from app.rbac.scoping import region_contains, scope_query
 from app.schemas.common import Page
 from app.schemas.inbox import (
@@ -112,11 +113,26 @@ def _conv_out(conv: Conversation, member: Member, user: User, assignee_name: str
     }
 
 
-async def _get_conv(db: DB, user: User, conv_id: uuid.UUID, *, lock: bool = False) -> tuple[Conversation, Member]:
+async def _get_conv(
+    db: DB, user: User, conv_id: uuid.UUID, *, lock: bool = False, complaint_read: bool = False
+) -> tuple[Conversation, Member]:
+    """Kapsamdaki konuşmayı döner. `complaint_read=True` yalnızca okuma uçlarında verilir: konuşması bir
+    şikâyete bağlıysa ve şikâyet kullanıcıya atanmışsa konuşma kapsam dışında olsa da okunabilir."""
     stmt = scope_query(select(Conversation), Conversation, user).where(Conversation.id == conv_id)
     if lock:
         stmt = stmt.with_for_update(of=Conversation)
     conv = (await db.execute(stmt)).scalar_one_or_none()
+    if conv is None and complaint_read and not lock and has_permission(user.role, Perm.COMPLAINT_READ):
+        conv = (
+            await db.execute(
+                select(Conversation).where(
+                    Conversation.id == conv_id,
+                    select(Complaint.id)
+                    .where(Complaint.conversation_id == conv_id, Complaint.assigned_user_id == user.id)
+                    .exists(),
+                )
+            )
+        ).scalar_one_or_none()
     if conv is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Konuşma bulunamadı.")
     member = await db.get(Member, conv.member_id)
@@ -254,7 +270,7 @@ async def get_conversation(
     before: datetime | None = None,
     limit: int = Query(default=50, ge=1, le=200),
 ):
-    conv, member = await _get_conv(db, user, conv_id)
+    conv, member = await _get_conv(db, user, conv_id, complaint_read=True)
     mstmt = select(Message).where(Message.conversation_id == conv.id)
     if before is not None:
         mstmt = mstmt.where(Message.created_at < before)
@@ -339,7 +355,7 @@ async def assign(conv_id: uuid.UUID, body: AssignIn, db: DB, user: Assigner, met
                     type="assignment",
                     title="Size bir konuşma atandı",
                     body=f"{member.full_name} ile konuşma",
-                    link=f"/inbox/{conv.id}",
+                    link=f"/gelen-kutusu?k={conv.id}",
                 )
             )
     else:

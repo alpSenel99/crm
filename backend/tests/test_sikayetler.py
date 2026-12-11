@@ -535,3 +535,44 @@ async def test_smtp_failure_keeps_status_and_returns_502(client, ctx, db):
     got = await db.get(Complaint, c.id)
     assert got.status == ComplaintStatus.NEW and got.forwarded_at is None
     assert await _audit(db, "complaint.forward", c.id) == []
+
+
+async def test_assigned_volunteer_reads_complaint_conversation_and_evidence(client, ctx, db):
+    """Şikâyet ataması, o şikâyetin konuşmasını ve kanıt dosyalarını OKUMA izni verir; başka hak vermez."""
+    from app.models import Message
+    from app.models.enums import MessageDirection, MessageStatus, MessageType
+
+    vol = ctx["users"]["gonullu"]
+    mine, m, conv = await _complaint(db, ctx, assigned_user_id=vol.id)
+    other, m2, conv2 = await _complaint(db, ctx)
+    # konuşmadaki fotoğraf mesajı (kanıt listesinde olmayan ayrı bir dosya)
+    extra = await _evidence(db, _png_bytes("blue"))
+    db.add(
+        Message(
+            conversation_id=conv.id, member_id=m.id, direction=MessageDirection.INBOUND, type=MessageType.IMAGE,
+            content={"media_id": "x", "asset_id": str(extra.id)}, status=MessageStatus.RECEIVED,
+        )
+    )  # fmt: skip
+    await db.commit()
+    h = auth(ctx["tokens"]["gonullu"])
+
+    r = await client.get(f"/api/v1/inbox/conversations/{conv.id}", headers=h)
+    assert r.status_code == 200, r.text
+    assert any(x["content"].get("asset_id") == str(extra.id) for x in r.json()["messages"])
+    assert (await client.get(f"/api/v1/media/{mine.evidence_asset_ids[0]}/file", headers=h)).status_code == 200
+    assert (await client.get(f"/api/v1/media/{extra.id}/file", headers=h)).status_code == 200
+
+    # atanmamış şikâyetin konuşması ve kanıtı görünmez
+    assert (await client.get(f"/api/v1/inbox/conversations/{conv2.id}", headers=h)).status_code == 404
+    assert (await client.get(f"/api/v1/media/{other.evidence_asset_ids[0]}/file", headers=h)).status_code == 404
+
+    # okuma dışında hak gelmez
+    r = await client.post(f"/api/v1/inbox/conversations/{conv.id}/reply", json={"text": "x"}, headers=h)
+    assert r.status_code == 404
+    r = await client.post(f"/api/v1/inbox/conversations/{conv.id}/notes", json={"body": "x"}, headers=h)
+    assert r.status_code == 404
+    r = await client.post(f"/api/v1/inbox/conversations/{conv.id}/resolve", headers=h)
+    assert r.status_code == 404
+    # konuşma listesinde de görünmez (scope_query genişlemedi)
+    r = await client.get("/api/v1/inbox/conversations", headers=h)
+    assert str(conv.id) not in {x["id"] for x in r.json()["items"]}
