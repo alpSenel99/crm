@@ -4,18 +4,25 @@ from __future__ import annotations
 
 import io
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from PIL import Image
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.ai import AiError, month_spend
 from app.core.config import get_settings
 from app.models import Authority, Complaint, Conversation, Member, Message, Notification
 from app.models.enums import MessageDirection, MessageStatus, MessageType, UserRole
 from app.services import assistant
-from app.services.assistant import ACK_TEXT, HANDOFF_TEXT, INTRO_TEXT, process_conversation
+from app.services.assistant import (
+    ACK_TEXT,
+    HANDOFF_TEXT,
+    INTRO_TEXT,
+    REASON_NO_REPLY,
+    REASON_STAFF_TOOK_OVER,
+    process_conversation,
+)
 from app.services.messaging import get_or_open_conversation
 from app.whatsapp import webhook_payloads as wp
 from app.workers import tasks
@@ -364,3 +371,146 @@ async def test_flow_handled_messages_skip_assistant(client, db, assistant_queue)
     assert conv is not None
     msgs = (await db.execute(select(Message).where(Message.conversation_id == conv.id))).scalars().all()
     assert all("handled_by_flow" not in mm.content for mm in msgs)
+
+
+# ------------------------------------------------------------------ yapay zekâ çağrısı sürerken değişenler
+def _during_call(mock_ai, monkeypatch, action, *, fail: bool = False):
+    """Yapay zekâ çağrısı sırasında başka bir oturumda `action` çalıştırılır (görevli devralması vb.)."""
+    original = mock_ai.complete_json
+
+    async def wrapped(**kw):
+        await action()
+        if fail:
+            raise AiError("servis yok")
+        return await original(**kw)
+
+    monkeypatch.setattr(mock_ai, "complete_json", wrapped)
+
+
+async def test_staff_takeover_during_ai_call_blocks_send(
+    db, sessionmaker_, bakirkoy, mock_client, mock_ai, monkeypatch
+):
+    m, conv = await _citizen(db, bakirkoy)
+    await _inbound(db, m, conv, COMPLAINT_TEXT)
+
+    async def take_over():  # inbox._stop_bot gibi
+        async with sessionmaker_() as other:
+            await other.execute(update(Conversation).where(Conversation.id == conv.id).values(bot_active=False))
+            await other.commit()
+
+    _during_call(mock_ai, monkeypatch, take_over)
+    mock_ai.next_response = _resp(confidence=0.99)
+    before = len(mock_client.sent)
+    c = await _run(db, conv, mock_client, mock_ai)
+    assert mock_client.sent[before:] == []
+    c = await db.get(Complaint, c.id)
+    assert c.needs_review is True and c.review_reason == REASON_STAFF_TOOK_OVER and c.draft_reply
+    assert (await db.get(Conversation, conv.id)).assistant_intro_sent_at is None
+
+    # Yapay zekâ hata verse de alındı mesajı gitmez
+    m2, conv2 = await _citizen(db, bakirkoy)
+    await _inbound(db, m2, conv2, COMPLAINT_TEXT)
+
+    async def take_over2():
+        async with sessionmaker_() as other:
+            await other.execute(update(Conversation).where(Conversation.id == conv2.id).values(bot_active=False))
+            await other.commit()
+
+    _during_call(mock_ai, monkeypatch, take_over2, fail=True)
+    c2 = await _run(db, conv2, mock_client, mock_ai)
+    assert mock_client.sent[before:] == [] and (await db.get(Complaint, c2.id)).needs_review is True
+
+
+async def test_messages_processed_by_another_run_are_skipped(
+    db, sessionmaker_, bakirkoy, mock_client, mock_ai, monkeypatch
+):
+    m, conv = await _citizen(db, bakirkoy)
+    msg = await _inbound(db, m, conv, COMPLAINT_TEXT)
+
+    async def other_run_finished():  # kilit süresi dolup ikinci iş aynı mesajları işlemiş
+        async with sessionmaker_() as other:
+            row = await other.get(Message, msg.id)
+            row.content = {**row.content, "assistant_done": True}
+            await other.commit()
+
+    _during_call(mock_ai, monkeypatch, other_run_finished)
+    mock_ai.next_response = _resp()
+    before = len(mock_client.sent)
+    assert await _run(db, conv, mock_client, mock_ai) is None
+    assert mock_client.sent[before:] == []
+    assert (await db.execute(select(Complaint).where(Complaint.member_id == m.id))).first() is None
+
+
+async def test_empty_reply_has_clear_review_reason(db, bakirkoy, mock_client, mock_ai):
+    m, conv = await _citizen(db, bakirkoy)
+    await _inbound(db, m, conv, COMPLAINT_TEXT)
+    mock_ai.next_response = _resp(reply_text="  ")
+    c = await _run(db, conv, mock_client, mock_ai)
+    assert (await db.get(Complaint, c.id)).review_reason == REASON_NO_REPLY
+
+
+# ------------------------------------------------------------------ açık şikâyete ekleme kuralı
+async def _two_rounds(db, bakirkoy, mock_client, mock_ai, first: dict, second: dict, *, age_hours: float = 0):
+    m, conv = await _citizen(db, bakirkoy)
+    await _inbound(db, m, conv, "ilk mesaj")
+    mock_ai.next_response = _resp(**first)
+    c1 = await _run(db, conv, mock_client, mock_ai)
+    if age_hours:
+        await db.execute(
+            update(Complaint)
+            .where(Complaint.id == c1.id)
+            .values(created_at=datetime.now(UTC) - timedelta(hours=age_hours))
+        )
+        await db.commit()
+    await _inbound(db, m, conv, "ikinci mesaj")
+    mock_ai.next_response = _resp(**second)
+    c2 = await _run(db, conv, mock_client, mock_ai)
+    rows = (await db.execute(select(Complaint).where(Complaint.member_id == m.id))).scalars().all()
+    return c1, c2, rows
+
+
+async def test_same_category_within_24h_reuses_complaint(db, bakirkoy, mock_client, mock_ai):
+    c1, c2, rows = await _two_rounds(db, bakirkoy, mock_client, mock_ai, {}, {"summary": "Konteyner de kırık."})
+    assert len(rows) == 1 and c1.id == c2.id and len(rows[0].message_ids) == 2
+
+
+async def test_generic_category_is_upgraded_on_reuse(db, bakirkoy, mock_client, mock_ai):
+    own = Authority(name="Bakırköy Temizlik", email="t@bakirkoy.example", province_id=34,
+                    district_id=bakirkoy["district"].id)  # fmt: skip
+    db.add(own)
+    await db.commit()
+    c1, c2, rows = await _two_rounds(
+        db, bakirkoy, mock_client, mock_ai, {"category": "Diğer"}, {"authority_id": str(own.id)}
+    )
+    assert len(rows) == 1 and rows[0].category == "Temizlik ve çöp" and rows[0].authority_id == own.id
+
+
+async def test_different_category_opens_new_complaint(db, bakirkoy, mock_client, mock_ai):
+    c1, c2, rows = await _two_rounds(
+        db, bakirkoy, mock_client, mock_ai, {}, {"category": "Elektrik ve aydınlatma", "summary": "Lamba yanmıyor."}
+    )
+    assert len(rows) == 2 and c1.id != c2.id
+    assert {r.category for r in rows} == {"Temizlik ve çöp", "Elektrik ve aydınlatma"}
+
+
+async def test_complaint_older_than_24h_is_not_reused(db, bakirkoy, mock_client, mock_ai):
+    c1, c2, rows = await _two_rounds(db, bakirkoy, mock_client, mock_ai, {}, {}, age_hours=25)
+    assert len(rows) == 2 and c1.id != c2.id
+
+
+async def test_question_opens_no_complaint(db, bakirkoy, mock_client, mock_ai):
+    m, conv = await _citizen(db, bakirkoy)
+    await _inbound(db, m, conv, "Parti binanız nerede?")
+    mock_ai.next_response = _resp(intent="question", reply_text="Bilgi için ilçe binamıza bekleriz.")
+    before = len(mock_client.sent)
+    assert await _run(db, conv, mock_client, mock_ai) is None
+    assert len(_bodies(mock_client, before)) == 1  # güvenliyse cevap yine gider
+    assert (await db.execute(select(Complaint).where(Complaint.member_id == m.id))).first() is None
+
+    # Düşük güvenli soru: şikâyet açılmaz, bildirim konuşmaya bağlanır
+    m2, conv2 = await _citizen(db, bakirkoy)
+    await _inbound(db, m2, conv2, "Üyelik aidatı ne kadar?")
+    mock_ai.next_response = _resp(intent="question", confidence=0.3)
+    assert await _run(db, conv2, mock_client, mock_ai) is None
+    notes = await _notifications(db, bakirkoy["admin"])
+    assert [n.link for n in notes] == [f"/inbox/{conv2.id}"]

@@ -43,7 +43,11 @@ log = logging.getLogger("app.assistant")
 ASSISTANT_DELAY_SEC = 15
 CONFIDENCE_THRESHOLD = 0.8
 AUTO_INTENTS = frozenset({"complaint", "question", "greeting"})
-NO_COMPLAINT_INTENTS = frozenset({"greeting", "off_topic"})
+# Soru, selamlaşma ve konu dışı mesajlar şikâyet açmaz ya da açık şikâyete eklenmez
+NO_COMPLAINT_INTENTS = frozenset({"question", "greeting", "off_topic"})
+# Açık (NEW) şikâyete ekleme yalnızca bu süre içinde açılmış şikâyetlere yapılır
+COMPLAINT_REUSE_WINDOW = timedelta(hours=24)
+GENERIC_CATEGORIES = (None, "Diğer")
 # İşlenmemiş mesaj aranırken geriye bakılan süre (24 saatlik görüşme penceresi)
 LOOKBACK = timedelta(hours=24)
 
@@ -62,6 +66,8 @@ REASON_OFF_TOPIC = "Konu dışı mesaj"
 REASON_LOW_CONFIDENCE = "Yapay zekâ cevabından emin değil"
 REASON_AUTO_OFF = "Otomatik cevap kapalı"
 REASON_SEND_FAILED = "Cevap gönderilemedi"
+REASON_NO_REPLY = "Yapay zekâ cevap metni üretmedi"
+REASON_STAFF_TOOK_OVER = "Görevli konuşmayı devraldı"
 
 
 @dataclass
@@ -177,7 +183,11 @@ async def _send(db: AsyncSession, client: WhatsAppClient, member: Member, conv: 
 async def _open_complaint(db: AsyncSession, member: Member, *, lock: bool = False) -> Complaint | None:
     stmt = (
         select(Complaint)
-        .where(Complaint.member_id == member.id, Complaint.status == ComplaintStatus.NEW)
+        .where(
+            Complaint.member_id == member.id,
+            Complaint.status == ComplaintStatus.NEW,
+            Complaint.created_at >= datetime.now(UTC) - COMPLAINT_REUSE_WINDOW,
+        )
         .order_by(Complaint.created_at.desc())
         .limit(1)
     )
@@ -197,6 +207,16 @@ async def _lock_messages(db: AsyncSession, messages: list[Message]) -> list[Mess
         .execution_options(populate_existing=True)
     )
     return list((await db.execute(stmt)).scalars())
+
+
+async def _lock_conversation(db: AsyncSession, conversation_id: uuid.UUID) -> Conversation:
+    stmt = (
+        select(Conversation)
+        .where(Conversation.id == conversation_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    return (await db.execute(stmt)).scalar_one()
 
 
 def _attach(complaint: Complaint, batch: _Batch) -> None:
@@ -288,8 +308,13 @@ async def process_conversation(
         log.warning("Asistan yapay zekâ çağrısı başarısız (conv=%s): %s", conv.id, e)
         failure = REASON_AI_FAILED
 
-    # Yapay zekâ çağrısı sürerken değişmiş olabilecek satırlar kilitlenip yeniden okunur
-    messages = await _lock_messages(db, messages)
+    # Yapay zekâ çağrısı sürerken değişmiş olabilecek satırlar kilitlenip yeniden okunur: görevli konuşmayı
+    # devralmış, medya inmiş ya da (kilit süresi dolup) başka bir iş aynı mesajları işlemiş olabilir
+    conv = await _lock_conversation(db, conv.id)
+    messages = [m for m in await _lock_messages(db, messages) if not (m.content or {}).get("assistant_done")]
+    if not messages:
+        await db.commit()
+        return None
     batch = _batch(messages)
     existing = await _open_complaint(db, member, lock=True)
     if data is None:
@@ -336,7 +361,8 @@ async def _fallback(
     complaint.needs_review = True
     complaint.review_reason = reason
     await db.flush()
-    await _send(db, client, member, conv, ACK_TEXT)
+    if conv.bot_active:  # görevli devraldıysa vatandaşa asistan adına bir şey gitmez
+        await _send(db, client, member, conv, ACK_TEXT)
     await _notify(
         db, conv, type_="complaint_review", title="Şikâyet incelenmeli", body=reason,
         link=f"/sikayetler/{complaint.id}",
@@ -370,6 +396,10 @@ async def _apply(
         allowed = {str(a.id): a.id for a in authorities}
         authority_id = allowed.get(str(data.get("authority_id") or "").strip())
         summary = _clean_str(data.get("summary")) or (batch.text or "(Metinsiz medya mesajı)")[:1000]
+        if existing is not None and not (
+            existing.category in GENERIC_CATEGORIES or category in GENERIC_CATEGORIES or category == existing.category
+        ):
+            existing = None  # farklı konu: ayrı şikâyet (başka merciye gidebilir)
         if existing is None:
             complaint = Complaint(
                 member_id=member.id,
@@ -384,7 +414,7 @@ async def _apply(
             if summary not in complaint.summary:
                 complaint.summary = f"{complaint.summary}\n{summary}"
         # Var olan şikâyette yapay zekânın yeni değeri yalnızca boş alanları doldurur ("Diğer" boş sayılır)
-        if complaint.category in (None, "Diğer"):
+        if complaint.category in GENERIC_CATEGORIES:
             complaint.category = category
         complaint.neighborhood = complaint.neighborhood or _canonical_neighborhood(
             data.get("neighborhood"), neighborhoods
@@ -400,15 +430,19 @@ async def _apply(
         await db.flush()
 
     auto = s.assistant_auto_reply and confidence >= CONFIDENCE_THRESHOLD and intent in AUTO_INTENTS
-    if auto and reply and await _send(db, client, member, conv, reply):
+    if conv.bot_active and auto and reply and await _send(db, client, member, conv, reply):
         return complaint
 
-    if not s.assistant_auto_reply:
+    if not conv.bot_active:
+        reason = REASON_STAFF_TOOK_OVER
+    elif not s.assistant_auto_reply:
         reason = REASON_AUTO_OFF
     elif intent == "sensitive":
         reason = REASON_SENSITIVE
     elif intent == "off_topic":
         reason = REASON_OFF_TOPIC
+    elif auto and not reply:
+        reason = REASON_NO_REPLY
     elif auto:
         reason = REASON_SEND_FAILED
     else:
