@@ -16,7 +16,7 @@ from tests.conftest import get_district
 async def test_migration_at_head(db):
     # migrated_db fixture'ı base → head → base → head döngüsünü zaten çalıştırdı
     version = (await db.execute(text("SELECT version_num FROM alembic_version"))).scalar_one()
-    assert version == "0005"
+    assert version == "0006"
 
 
 async def test_expected_tables_exist(db):
@@ -26,7 +26,7 @@ async def test_expected_tables_exist(db):
         "provinces", "districts", "users", "refresh_tokens", "members", "consent_events", "segments",
         "events", "event_attendances", "volunteer_applications", "import_jobs", "media_assets", "templates",
         "campaigns", "campaign_recipients", "conversations", "messages", "internal_notes", "webhook_events",
-        "flows", "flow_runs", "tasks", "notifications", "audit_logs", "alembic_version",
+        "flows", "flow_runs", "tasks", "notifications", "audit_logs", "ai_usage", "alembic_version",
     }  # fmt: skip
     assert expected <= tables
 

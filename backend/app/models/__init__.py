@@ -1,6 +1,7 @@
 """Tüm modeller burada içe aktarılır (Alembic autogenerate ve ilişki çözümlemesi için)."""
 
 from app.db.base import Base
+from app.models.ai import AiUsage
 from app.models.campaign import Campaign, CampaignRecipient
 from app.models.conversation import Conversation, InternalNote, Message, WebhookEvent
 from app.models.flow import Flow, FlowRun
@@ -20,6 +21,7 @@ from app.models.user import RefreshToken, User
 
 __all__ = [
     "Base",
+    "AiUsage",
     "AuditLog",
     "Campaign",
     "CampaignRecipient",

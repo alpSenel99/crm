@@ -193,3 +193,13 @@ async def ctx(db, client):
     }
     tokens = {k: await login(client, u.email) for k, u in users.items()}
     return {"users": users, "tokens": tokens, "kadikoy": kadikoy, "cankaya": cankaya}
+
+
+@pytest.fixture(autouse=True)
+def mock_ai():
+    from app.ai import MockAiProvider, set_ai_provider
+
+    provider = MockAiProvider()
+    set_ai_provider(provider)
+    yield provider
+    set_ai_provider(None)

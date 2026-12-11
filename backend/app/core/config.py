@@ -65,6 +65,16 @@ class Settings(BaseSettings):
     import_max_bytes: int = 10 * 1024 * 1024
     import_max_rows: int = 50_000
 
+    # Yapay zekâ: "mock" hiçbir dış isteğe çıkmaz; "anthropic" Claude API'yi kullanır (ANTHROPIC_API_KEY zorunlu)
+    ai_provider: Literal["mock", "anthropic"] = "mock"
+    anthropic_api_key: str | None = None
+    ai_model: str = "claude-sonnet-5-5"
+    # Aylık harcama sınırı (ABD doları, İstanbul saatine göre takvim ayı); aşılınca yapay zekâ çağrılmaz
+    ai_monthly_budget_usd: float = 50.0
+    # Milyon token başına fiyat (ABD doları); varsayılanlar claude-sonnet-5-5 içindir, model değişirse güncelleyin
+    ai_price_in_per_mtok: float = 2.0
+    ai_price_out_per_mtok: float = 10.0
+
     seed_admin_email: str = "admin@example.org"
     seed_admin_password: str | None = None
     seed_demo_data: bool = True
@@ -82,6 +92,7 @@ class Settings(BaseSettings):
         "tunnel_metrics_url",
         "backup_status_file",
         "sentry_dsn",
+        "anthropic_api_key",
         mode="before",
     )
     @classmethod
@@ -102,6 +113,8 @@ class Settings(BaseSettings):
                 self.whatsapp_app_secret and self.whatsapp_verify_token and self.whatsapp_access_token
             ):
                 raise ValueError("Gerçek modda WhatsApp anahtarları (.env) zorunludur.")
+            if self.ai_provider == "anthropic" and not self.anthropic_api_key:
+                raise ValueError("AI_PROVIDER=anthropic için ANTHROPIC_API_KEY (.env) zorunludur.")
         return self
 
     @property

@@ -17,6 +17,7 @@ import httpx
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.usage import month_spend
 from app.core.config import Settings
 from app.models import Message, Notification, User, WebhookEvent
 from app.models.enums import MessageDirection, MessageStatus, UserRole
@@ -35,6 +36,7 @@ META_FAIL_RATIO = 0.2
 WEBHOOK_ERROR_MIN = 5
 CHECK_STALE_MIN = 15
 BACKUP_GRACE_HOURS = 6
+AI_BUDGET_WARN_RATIO = 0.8
 
 
 @dataclass(slots=True)
@@ -127,6 +129,18 @@ async def _meta_token(s: Settings, http: httpx.AsyncClient) -> Check | None:
     return Check("meta_token", "Meta bağlantısı", "ok", f"{phone.get('display_phone_number')} bağlı.")
 
 
+async def _ai_budget(db: AsyncSession, s: Settings, now: datetime) -> Check:
+    spent = await month_spend(db, now)
+    budget = s.ai_monthly_budget_usd
+    ratio = spent / budget if budget > 0 else float("inf")
+    detail = f"Bu ay ${spent:.2f} harcandı, aylık sınır ${budget:.2f}"
+    if ratio >= 1:
+        return Check("ai_budget", "Yapay zekâ harcaması", "error", f"{detail}; sınır doldu, yapay zekâ kullanılmıyor.")
+    if ratio >= AI_BUDGET_WARN_RATIO:
+        return Check("ai_budget", "Yapay zekâ harcaması", "warn", f"{detail} (%{int(ratio * 100)}); sınıra yaklaşıldı.")
+    return Check("ai_budget", "Yapay zekâ harcaması", "ok", f"{detail}.")
+
+
 async def run_checks(
     db: AsyncSession, redis: Any, s: Settings, http: httpx.AsyncClient, now: datetime | None = None
 ) -> list[Check]:
@@ -139,6 +153,7 @@ async def run_checks(
         await _meta_failures(db, hour_ago),
         await _webhook_errors(db, hour_ago),
         _backup(s, now),
+        await _ai_budget(db, s, now),
     ]
     return [c for c in checks if c is not None]
 

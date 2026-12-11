@@ -23,6 +23,8 @@ dependencies = [
     "python-multipart>=0.0.20",
     "openpyxl>=3.1",
     "pillow>=11.0",
+    # Yapay zekâ (Claude API); yalnızca AI_PROVIDER=anthropic iken dış istek atılır
+    "anthropic>=2.20",
     # Hata izleme; yalnızca SENTRY_DSN tanımlıysa yüklenir ve kullanılır
     "sentry-sdk>=2.18",
 ]
