@@ -252,3 +252,28 @@ class _NullRedis:
 
     async def get(self, key: str) -> None:
         return None
+
+
+async def test_record_usage_leaves_commit_to_caller(db):
+    before = await month_spend(db)
+    await record_usage(db, AiResult(data={}, input_tokens=1_000_000, output_tokens=0))
+    assert await month_spend(db) > before  # aynı işlemde görünür
+    await db.rollback()
+    assert await month_spend(db) == pytest.approx(before)  # commit edilmediği için geri alındı
+
+
+async def test_nullable_fields_with_any_of(mock_ai):
+    from app.ai.provider import validate_schema
+
+    schema = {
+        "type": "object",
+        "properties": {"mahalle": {"anyOf": [{"type": "string"}, {"type": "null"}]}},
+        "required": ["mahalle"],
+        "additionalProperties": False,
+    }
+    validate_schema({"mahalle": None}, schema)
+    validate_schema({"mahalle": "Yeşilköy"}, schema)
+    with pytest.raises(AiError):
+        validate_schema({"mahalle": 3}, schema)
+    r = await mock_ai.complete_json(system="s", user="Sokak lambası yanmıyor\n---\nKategoriler: çöp", schema=schema)
+    assert isinstance(r.data["mahalle"], str) and "çöp" not in r.data["mahalle"]  # bağlam kısmı yok sayılır

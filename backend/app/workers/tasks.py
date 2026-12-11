@@ -168,7 +168,9 @@ async def _mark_media_error(db: AsyncSession, msg: Any, text: str) -> None:
 async def _fetch(db: AsyncSession, message_id: uuid.UUID, client: Any = None) -> None:
     """Gelen medyayı indirip saklar, `content["asset_id"]` yazar. Kalıcı hatada `content["media_error"]` yazılır;
     geçici hata (`WhatsAppApiError.retryable`) çağırana fırlatılır ki görev tekrar denesin."""
-    from app.models import Message
+    from sqlalchemy import select
+
+    from app.models import Complaint, Message
     from app.services.media import MediaValidationError, store_media
     from app.whatsapp.client import get_whatsapp_client
     from app.whatsapp.errors import WhatsAppApiError
@@ -204,6 +206,13 @@ async def _fetch(db: AsyncSession, message_id: uuid.UUID, client: Any = None) ->
         await _mark_media_error(db, msg, str(e))
         return
     msg.content = {k: v for k, v in msg.content.items() if k != "media_error"} | {"asset_id": str(asset.id)}
+    # Asistan mesajı indirme bitmeden işlediyse fotoğraf/video şikâyetin kanıtlarına sonradan eklenir
+    complaints = (
+        await db.execute(select(Complaint).where(Complaint.message_ids.contains([msg.id])).with_for_update())
+    ).scalars()
+    for c in complaints:
+        if asset.id not in (c.evidence_asset_ids or []):
+            c.evidence_asset_ids = [*(c.evidence_asset_ids or []), asset.id]
 
 
 async def _run_fetch(db: AsyncSession, message_id: uuid.UUID, client: Any, *, final: bool) -> Exception | None:
@@ -247,3 +256,81 @@ def fetch_inbound_media(self, message_id: str) -> None:
     if err is not None:
         # Üstel bekleme: 30 sn, 60 sn, 120 sn
         raise self.retry(exc=err, countdown=30 * 2**self.request.retries)
+
+
+# ------------------------------------------------------------------ yapay zekâ asistanı
+ASSISTANT_PENDING_KEY = "assistant:pending:{}"
+ASSISTANT_PENDING_TTL_SEC = 60
+ASSISTANT_LOCK_KEY = "assistant:lock:{}"
+ASSISTANT_LOCK_TTL_SEC = 180
+ASSISTANT_LOCK_WAIT_SEC = 60
+
+
+async def enqueue_assistant(conversation_id: uuid.UUID) -> bool:
+    """Konuşma için asistan işini `ASSISTANT_DELAY_SEC` gecikmeyle kuyruğa alır. Aynı konuşma için bekleyen
+    bir iş varsa (Redis'te SET NX EX) yenisi eklenmez; o iş yeni mesajları da toplar."""
+    from app.services.assistant import ASSISTANT_DELAY_SEC
+
+    key = ASSISTANT_PENDING_KEY.format(conversation_id)
+    redis = aioredis.from_url(get_settings().redis_url)
+    try:
+        if not await redis.set(key, "1", nx=True, ex=ASSISTANT_PENDING_TTL_SEC):
+            return False
+        try:
+            process_conversation_task.apply_async(args=[str(conversation_id)], countdown=ASSISTANT_DELAY_SEC)
+        except Exception:
+            await redis.delete(key)  # iş eklenemediyse sonraki mesaj yeniden denesin
+            raise
+        return True
+    finally:
+        await redis.aclose()
+
+
+def _make_ai() -> Any:
+    """Her görev kendi event loop'unda çalıştığı için sağlayıcı (HTTP istemcisi) görev başına kurulur."""
+    from app.ai import AnthropicProvider, MockAiProvider
+
+    s = get_settings()
+    return AnthropicProvider(s) if s.ai_provider == "anthropic" else MockAiProvider()
+
+
+@celery_app.task(name="assistant.process_conversation", acks_late=True, ignore_result=True)
+def process_conversation_task(conversation_id: str) -> str:
+    from app.services.assistant import ASSISTANT_DELAY_SEC, process_conversation
+
+    cid = uuid.UUID(conversation_id)
+    s = get_settings()
+
+    async def go(maker: async_sessionmaker[AsyncSession]) -> str:
+        redis = aioredis.from_url(s.redis_url)
+        try:
+            # Anahtar önce silinir: bundan sonra gelen mesaj yeni bir iş açar (bu iş onu görmeyebilir)
+            await redis.delete(ASSISTANT_PENDING_KEY.format(cid))
+            lock = redis.lock(
+                ASSISTANT_LOCK_KEY.format(cid), timeout=ASSISTANT_LOCK_TTL_SEC, blocking_timeout=ASSISTANT_LOCK_WAIT_SEC
+            )
+            if not await lock.acquire():
+                return "busy"
+            client, http = _make_client()
+            ai = _make_ai()
+            try:
+                async with maker() as db:
+                    complaint = await process_conversation(db, cid, client=client, ai=ai)
+                return f"complaint:{complaint.id}" if complaint else "done"
+            finally:
+                if http is not None:
+                    await http.aclose()
+                if hasattr(ai, "client"):
+                    await ai.client.close()
+                try:
+                    await lock.release()
+                except Exception:  # noqa: BLE001 — kilit süresi dolmuş olabilir
+                    log.warning("Asistan kilidi bırakılamadı: %s", cid)
+        finally:
+            await redis.aclose()
+
+    result = _run_async(go)
+    if result == "busy":
+        # Başka bir iş hâlâ bu konuşmayı işliyor; az sonra tekrar bakılır
+        process_conversation_task.apply_async(args=[conversation_id], countdown=ASSISTANT_DELAY_SEC)
+    return result

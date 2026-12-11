@@ -41,7 +41,8 @@ async def record_usage(db: AsyncSession, result: AiResult, *, settings: Settings
             cost_usd=cost_of(result, s),
         )
     )
-    await db.commit()
+    # Commit çağırana aittir: harcama, aynı işteki diğer değişikliklerle birlikte kaydedilir
+    await db.flush()
 
 
 async def month_spend(db: AsyncSession, now: datetime | None = None) -> float:

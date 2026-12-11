@@ -78,11 +78,41 @@ def normalize(text: str | None) -> str:
 
 # ================================================================== giriş noktası
 async def on_inbound(db: AsyncSession, event: InboundEvent) -> None:
+    """Bir akış başlar ya da devam ederse olay `handled_by_flow` olarak işaretlenir; işaretsiz metin/medya
+    mesajları yapay zekâ asistanına gider. Akış hata verirse olay işaretsiz kalır."""
     try:
         async with db.begin_nested():
-            await Engine(db, get_whatsapp_client()).handle(event)
+            run = await Engine(db, get_whatsapp_client()).handle(event)
+        event.handled_by_flow = run is not None
     except Exception:  # noqa: BLE001 — akış hatası mesajın kaydedilmesini engellememeli
         log.exception("Karar ağacı işlenemedi (member=%s)", event.member_id)
+
+
+async def region_admins(
+    db: AsyncSession, province_id: int | None, district_id: int | None, target: str = "district_admin"
+) -> list[User]:
+    """Hedef rol → bölgedeki aktif yöneticiler; yoksa bir üst kademe."""
+    chain = {
+        "district_admin": ["district", "province", "super"],
+        "province_admin": ["province", "super"],
+        "super_admin": ["super"],
+    }[target if target in G.ADMIN_TARGETS else "district_admin"]
+    for level in chain:
+        stmt = select(User).where(User.is_active.is_(True))
+        if level == "district":
+            if district_id is None:
+                continue
+            stmt = stmt.where(User.role == UserRole.DISTRICT_ADMIN, User.district_id == district_id)
+        elif level == "province":
+            if province_id is None:
+                continue
+            stmt = stmt.where(User.role == UserRole.PROVINCE_ADMIN, User.province_id == province_id)
+        else:
+            stmt = stmt.where(User.role == UserRole.SUPER_ADMIN)
+        users = list((await db.execute(stmt.order_by(User.created_at))).scalars())
+        if users:
+            return users
+    return []
 
 
 async def expire_runs(db: AsyncSession, now: datetime) -> int:
@@ -514,27 +544,7 @@ class Engine:
 
     async def _admins(self, member: Member, target: str) -> list[User]:
         """Hedef rol → üyenin bölgesindeki aktif yöneticiler; yoksa bir üst kademe."""
-        chain = {
-            "district_admin": ["district", "province", "super"],
-            "province_admin": ["province", "super"],
-            "super_admin": ["super"],
-        }[target if target in G.ADMIN_TARGETS else "district_admin"]
-        for level in chain:
-            stmt = select(User).where(User.is_active.is_(True))
-            if level == "district":
-                if member.district_id is None:
-                    continue
-                stmt = stmt.where(User.role == UserRole.DISTRICT_ADMIN, User.district_id == member.district_id)
-            elif level == "province":
-                if member.province_id is None:
-                    continue
-                stmt = stmt.where(User.role == UserRole.PROVINCE_ADMIN, User.province_id == member.province_id)
-            else:
-                stmt = stmt.where(User.role == UserRole.SUPER_ADMIN)
-            users = list((await self.db.execute(stmt.order_by(User.created_at))).scalars())
-            if users:
-                return users
-        return []
+        return await region_admins(self.db, member.province_id, member.district_id, target)
 
     async def _notify(self, run: FlowRun, member: Member, conv: Conversation, d: dict[str, Any]) -> None:
         admins = await self._admins(member, d.get("target", "district_admin"))

@@ -55,6 +55,16 @@ _TYPES: dict[str, tuple[type, ...]] = {
 
 def validate_schema(value: Any, schema: dict[str, Any], path: str = "$") -> None:
     """Yapılandırılmış çıktıda kullanılan JSON şema alt kümesini doğrular; uymazsa `AiError`."""
+    if "anyOf" in schema:
+        errors: list[str] = []
+        for branch in schema["anyOf"]:
+            try:
+                validate_schema(value, branch, path)
+                break
+            except AiError as e:
+                errors.append(str(e))
+        else:
+            raise AiError(f"{path}: hiçbir seçeneğe uymuyor ({'; '.join(errors)})")
     types = schema.get("type")
     if types is not None:
         allowed = [types] if isinstance(types, str) else list(types)
@@ -137,12 +147,16 @@ CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
     "Temizlik ve çöp": ("çöp", "temizlik", "konteyner", "pislik", "moloz"),
     "Yol ve kaldırım": ("yol", "çukur", "kaldırım", "asfalt"),
     "Su ve kanalizasyon": ("kanalizasyon", "rögar", "su kesinti", "su bas", "su yok"),
-    "Aydınlatma": ("lamba", "aydınlatma", "karanlık", "elektrik"),
+    "Elektrik ve aydınlatma": ("lamba", "aydınlatma", "karanlık", "elektrik"),
     "Park ve yeşil alan": ("park", "ağaç", "yeşil alan", "bahçe"),
-    "Trafik ve ulaşım": ("trafik", "otobüs", "durak", "otopark"),
+    "Ulaşım": ("trafik", "otobüs", "durak", "otopark"),
     "Gürültü": ("gürültü", "ses"),
 }
 DEFAULT_CATEGORY = "Diğer"
+# Kullanıcı metninde bu satırdan sonrası bağlamdır (listeler vb.); mock yalnızca öncesine bakar
+CONTEXT_SEPARATOR = "\n---\n"
+MOCK_CONFIDENCE = 0.9
+MOCK_REPLY = "Talebinizi aldık ve ilgili birime ilettik, takip ediyoruz."
 
 
 def guess_category(text: str) -> str:
@@ -161,8 +175,9 @@ class MockAiProvider:
     """Kural tabanlı sahte sağlayıcı.
 
     `next_response` doluysa (testler doldurur) her çağrıda o cevap döner; boşsa şemadaki alanlar
-    anahtar kelimeye göre seçilen kategori ve kısa metinlerle doldurulur. Cevap şemaya uymazsa `AiError`.
-    Yapılan çağrılar `calls` listesine yazılır.
+    anahtar kelimeye göre seçilen kategori ve kısa metinlerle doldurulur (kullanıcı metninde
+    `CONTEXT_SEPARATOR` varsa yalnızca öncesine bakılır; "confidence" alanı 0.9, adında "reply" geçen alan
+    sabit bir cevap olur). Cevap şemaya uymazsa `AiError`. Yapılan çağrılar `calls` listesine yazılır.
     """
 
     def __init__(self) -> None:
@@ -174,7 +189,8 @@ class MockAiProvider:
         if self.next_response is not None:
             data = dict(self.next_response)
         else:
-            data = self._fill(schema, user, guess_category(user), "")
+            text = user.split(CONTEXT_SEPARATOR, 1)[0]
+            data = self._fill(schema, text, guess_category(text), "")
         validate_schema(data, schema)
         return AiResult(
             data=data,
@@ -183,6 +199,9 @@ class MockAiProvider:
         )
 
     def _fill(self, schema: dict[str, Any], user: str, category: str, key: str) -> Any:
+        if "anyOf" in schema:  # ilk null olmayan seçenek
+            branch = next((b for b in schema["anyOf"] if b.get("type") != "null"), schema["anyOf"][0])
+            return self._fill(branch, user, category, key)
         enum = schema.get("enum")
         if enum:
             if category in enum:
@@ -198,11 +217,13 @@ class MockAiProvider:
         if t == "boolean":
             return False
         if t in ("integer", "number"):
-            return 0
+            return MOCK_CONFIDENCE if key == "confidence" else 0
         if t == "null":
             return None
         if "kategori" in key or "category" in key:
             return category
+        if "reply" in key:
+            return MOCK_REPLY
         return user[:200]
 
 

@@ -60,6 +60,11 @@ class InboundEvent:
     text: str | None = None
     reply_id: str | None = None
     context_wamid: str | None = None
+    # Bir karar ağacı akışı mesajı işlediyse (başladı ya da devam etti) True; işaretsizler asistana gider
+    handled_by_flow: bool = False
+
+
+ASSISTANT_TYPES = (MessageType.TEXT, MessageType.IMAGE, MessageType.VIDEO)
 
 
 @dataclass
@@ -70,6 +75,8 @@ class ProcessSummary:
     unknown_statuses: int = 0
     events: list[InboundEvent] = field(default_factory=list)
     media_message_ids: list[uuid.UUID] = field(default_factory=list)
+    # Yapay zekâ asistanının bakacağı konuşmalar (sıralı, tekrarsız)
+    assistant_conversation_ids: list[uuid.UUID] = field(default_factory=list)
 
 
 InboundHook = Callable[[AsyncSession, InboundEvent], Awaitable[None]]
@@ -242,6 +249,11 @@ async def handle_inbound(
         summary.media_message_ids.append(msg.id)
     for hook in _inbound_hooks:
         await hook(db, event)
+    if event.handled_by_flow:
+        # Asistan bu mesajı daha sonra başka mesajlarla birlikte toplamasın
+        msg.content = {**msg.content, "handled_by_flow": True}
+    elif mtype in ASSISTANT_TYPES and conv.id not in summary.assistant_conversation_ids:
+        summary.assistant_conversation_ids.append(conv.id)
 
 
 async def handle_status(db: AsyncSession, s: dict[str, Any], summary: ProcessSummary) -> None:

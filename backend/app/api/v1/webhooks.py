@@ -21,7 +21,7 @@ from app.core.config import get_settings
 from app.models import WebhookEvent
 from app.services.webhook import process_payload
 from app.whatsapp.signature import verify_signature
-from app.workers.tasks import fetch_inbound_media
+from app.workers.tasks import enqueue_assistant, fetch_inbound_media
 
 router = APIRouter(prefix="/webhooks", tags=["WhatsApp Webhook"])
 log = logging.getLogger("app.webhook")
@@ -90,6 +90,12 @@ async def receive(request: Request, db: DB) -> dict:
             fetch_inbound_media.delay(str(message_id))
         except Exception:
             log.exception("Gelen medya görevi kuyruğa alınamadı: %s", message_id)
+    # Karar ağacının işlemediği metin/foto/video mesajları yapay zekâ asistanına (gecikmeli, konuşma başına tek iş)
+    for conversation_id in summary.assistant_conversation_ids:
+        try:
+            await enqueue_assistant(conversation_id)
+        except Exception:
+            log.exception("Asistan görevi kuyruğa alınamadı: %s", conversation_id)
     return {
         "status": "ok",
         "messages": summary.messages,

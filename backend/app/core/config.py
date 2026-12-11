@@ -74,6 +74,8 @@ class Settings(BaseSettings):
     # Milyon token başına fiyat (ABD doları); varsayılanlar claude-sonnet-5-5 içindir, model değişirse güncelleyin
     ai_price_in_per_mtok: float = 2.0
     ai_price_out_per_mtok: float = 10.0
+    # Şikâyet asistanı: güvenli ve rutin cevapları kendisi gönderir; kapalıysa her cevap taslak olarak bekler
+    assistant_auto_reply: bool = True
 
     seed_admin_email: str = "admin@example.org"
     seed_admin_password: str | None = None

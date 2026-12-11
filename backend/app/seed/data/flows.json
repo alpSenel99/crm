@@ -372,7 +372,7 @@
         "gönüllü olmak istiyorum",
         "üye olmak istiyorum"
       ],
-      "match": "contains_normalized",
+      "match": "exact_normalized",
       "button_payloads": [
         "Gönüllü Olmak İstiyorum"
       ]

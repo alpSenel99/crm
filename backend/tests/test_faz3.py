@@ -437,7 +437,7 @@ async def test_opt_out_and_opt_in_system_flows(client, db, ctx, flows, mock_clie
 
 async def test_volunteer_flow_end_to_end(client, db, ctx, flows, mock_client):
     phone = rand_phone()
-    await inbound(client, phone, text="Merhaba, gönüllü olmak istiyorum")
+    await inbound(client, phone, text="Gönüllü olmak istiyorum!")
     sent = mock_client.sent[-1]
     assert sent["interactive"]["type"] == "button" and "üyesi misiniz" in sent["interactive"]["body"]["text"]
     run = await latest_run(db, phone)

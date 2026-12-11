@@ -196,6 +196,18 @@ async def ctx(db, client):
 
 
 @pytest.fixture(autouse=True)
+def assistant_queue(monkeypatch) -> list[tuple[str, float]]:
+    """Asistan görevleri gerçek kuyruğa gitmez; (konuşma_id, bekleme) olarak toplanır."""
+    from app.workers import tasks
+
+    calls: list[tuple[str, float]] = []
+    task = getattr(tasks, "process_conversation_task", None)
+    if task is not None:
+        monkeypatch.setattr(task, "apply_async", lambda args, countdown=0, **kw: calls.append((args[0], countdown)))
+    return calls
+
+
+@pytest.fixture(autouse=True)
 def mock_ai():
     from app.ai import MockAiProvider, set_ai_provider
 
