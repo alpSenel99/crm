@@ -161,8 +161,24 @@ MEDIA_TEMP_FAILED = "Dosya geçici olarak alınamadı; birkaç denemeden sonra v
 MEDIA_MAX_RETRIES = 3
 
 
+async def _locked_message(db: AsyncSession, message_id: uuid.UUID) -> Any:
+    """Mesajı kilitleyip veritabanından taze okur: indirme sürerken asistan `assistant_done` yazmış olabilir;
+    eski içeriği geri yazmak bu işareti silerdi."""
+    from sqlalchemy import select
+
+    from app.models import Message
+
+    return (
+        await db.execute(
+            select(Message).where(Message.id == message_id).with_for_update().execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
+
+
 async def _mark_media_error(db: AsyncSession, msg: Any, text: str) -> None:
-    msg.content = {**msg.content, "media_error": text}
+    fresh = await _locked_message(db, msg.id)
+    if fresh is not None:
+        fresh.content = {**fresh.content, "media_error": text}
 
 
 async def _fetch(db: AsyncSession, message_id: uuid.UUID, client: Any = None) -> None:
@@ -204,6 +220,10 @@ async def _fetch(db: AsyncSession, message_id: uuid.UUID, client: Any = None) ->
         )
     except MediaValidationError as e:
         await _mark_media_error(db, msg, str(e))
+        return
+    # İndirme uzun sürebilir; yalnızca asset_id/media_error taze içeriğe işlenir
+    msg = await _locked_message(db, message_id)
+    if msg is None:
         return
     msg.content = {k: v for k, v in msg.content.items() if k != "media_error"} | {"asset_id": str(asset.id)}
     # Asistan mesajı indirme bitmeden işlediyse fotoğraf/video şikâyetin kanıtlarına sonradan eklenir
@@ -288,10 +308,9 @@ async def enqueue_assistant(conversation_id: uuid.UUID) -> bool:
 
 def _make_ai() -> Any:
     """Her görev kendi event loop'unda çalıştığı için sağlayıcı (HTTP istemcisi) görev başına kurulur."""
-    from app.ai import AnthropicProvider, MockAiProvider
+    from app.ai import make_ai_provider
 
-    s = get_settings()
-    return AnthropicProvider(s) if s.ai_provider == "anthropic" else MockAiProvider()
+    return make_ai_provider(get_settings())
 
 
 @celery_app.task(name="assistant.process_conversation", acks_late=True, ignore_result=True)

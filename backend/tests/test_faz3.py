@@ -479,6 +479,10 @@ async def test_volunteer_flow_end_to_end(client, db, ctx, flows, mock_client):
         .all()
     )
     assert any("Saha / Stant" in (n.body or "") for n in notes)
+    # Bildirim bağlantısı panelin gelen kutusu adresine gider (eski /inbox/ yolu yok)
+    conv = (await db.execute(select(Conversation).where(Conversation.member_id == member.id))).scalars().first()
+    assert any(n.link == f"/gelen-kutusu?k={conv.id}" for n in notes if "Saha / Stant" in (n.body or ""))
+    assert not any((n.link or "").startswith("/inbox/") for n in notes)
     assert (await db.execute(select(Task).where(Task.member_id == member.id))).scalar_one()
 
     # İlçe yöneticisi başvuruyu görür; Ankara il yöneticisi görmez

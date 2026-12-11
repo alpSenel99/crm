@@ -8,6 +8,7 @@ metin çağıran tarafta `redact` ile maskelenmiş olmalıdır; harcama `app.ai.
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any, Protocol
 
 import anthropic
@@ -15,6 +16,8 @@ from pydantic import BaseModel
 
 from app.core.config import Settings, get_settings
 from app.utils.turkish import tr_lower
+
+log = logging.getLogger("app.ai")
 
 REQUEST_TIMEOUT_SEC = 30.0
 MAX_TOKENS = 16000
@@ -231,12 +234,21 @@ class MockAiProvider:
 _provider: AiProvider | None = None
 
 
+def make_ai_provider(s: Settings) -> AiProvider:
+    """Ayarlara göre sağlayıcı kurar. AI_PROVIDER=anthropic ama anahtar boşsa (canlıda yalnızca hat mock iken
+    mümkündür) sahte sağlayıcıya düşülür; asistan gerçek hatta sahte sağlayıcıyla cevap göndermez."""
+    if s.ai_provider == "anthropic":
+        if s.anthropic_api_key:
+            return AnthropicProvider(s)
+        log.warning("AI_PROVIDER=anthropic ama ANTHROPIC_API_KEY boş; sahte yapay zekâ kullanılıyor.")
+    return MockAiProvider()
+
+
 def get_ai_provider() -> AiProvider:
     """Servis fabrikası. Testlerde `set_ai_provider` ile değiştirilebilir."""
     global _provider
     if _provider is None:
-        s = get_settings()
-        _provider = AnthropicProvider(s) if s.ai_provider == "anthropic" else MockAiProvider()
+        _provider = make_ai_provider(get_settings())
     return _provider
 
 

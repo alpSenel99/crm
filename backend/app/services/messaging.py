@@ -10,12 +10,13 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Conversation, Member, Message, Template
+from app.models import Conversation, FlowRun, Member, Message, Template
 from app.models.enums import (
     ConversationStatus,
+    FlowRunStatus,
     MessageDirection,
     MessageStatus,
     MessageType,
@@ -63,6 +64,39 @@ async def get_or_open_conversation(db: AsyncSession, member: Member) -> Conversa
         db.add(conv)
         await db.flush()
     return conv
+
+
+async def lock_open_conversation(db: AsyncSession, member: Member) -> Conversation | None:
+    """Üyenin açık konuşmasını kilitleyerek (taze) okur; yoksa None."""
+    return (
+        await db.execute(
+            select(Conversation)
+            .where(Conversation.member_id == member.id, Conversation.status != ConversationStatus.RESOLVED)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
+
+
+async def stop_bot(db: AsyncSession, conv: Conversation) -> None:
+    """Temsilci devraldığında bot susar; yanıt bekleyen akış oturumu temsilciye devredilmiş sayılır."""
+    conv.bot_active = False
+    await db.execute(
+        update(FlowRun)
+        .where(
+            FlowRun.conversation_id == conv.id,
+            FlowRun.status.in_([FlowRunStatus.RUNNING, FlowRunStatus.WAITING_INPUT]),
+        )
+        .values(status=FlowRunStatus.HANDED_OFF)
+    )
+
+
+async def staff_takeover(db: AsyncSession, conv: Conversation, user_id: uuid.UUID) -> None:
+    """Görevli vatandaşa yazdı: bot (asistan ve akışlar) susar, atanmamış konuşma yazan görevliye atanır."""
+    await stop_bot(db, conv)
+    if conv.assigned_user_id is None:
+        conv.assigned_user_id = user_id
+        conv.status = ConversationStatus.ASSIGNED
 
 
 def _require_phone(member: Member) -> str:

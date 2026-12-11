@@ -9,7 +9,7 @@ from sqlalchemy import or_, select
 
 from app.api.deps import DB, CurrentUser, Meta, require
 from app.models import Complaint, Conversation, MediaAsset, Message, User
-from app.rbac.roles import Perm, has_permission
+from app.rbac.roles import Perm
 from app.rbac.scoping import scope_query
 from app.schemas.messaging import MediaOut, MediaUploadOut
 from app.services import audit
@@ -81,7 +81,14 @@ async def get_file(media_id: uuid.UUID, db: DB, user: CurrentUser):
                     .limit(1)
                 )
             ).first()
-        if visible is None and has_permission(user.role, Perm.COMPLAINT_READ):
+        complaint_reader = False
+        if visible is None:
+            try:  # require(): merkez yöneticisi için iki adımlı doğrulama kuralı da uygulanır
+                await require(Perm.COMPLAINT_READ)(user)
+                complaint_reader = True
+            except HTTPException:
+                pass
+        if complaint_reader:
             # Şikâyet ataması, o şikâyetin kanıtlarını ve konuşmasındaki dosyaları okuma izni verir
             in_assigned_conv = (
                 select(Message.id)

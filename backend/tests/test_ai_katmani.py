@@ -209,6 +209,11 @@ def test_settings_require_key_for_anthropic_in_production():
         "field_encryption_key": "k",
         "seed_demo_data": False,
         "ai_provider": "anthropic",
+        # Anahtar gerçek WhatsApp hattında zorunludur (hat mock iken env_olustur.py çıktısı boş bırakır)
+        "whatsapp_mock_mode": False,
+        "whatsapp_app_secret": "s",
+        "whatsapp_verify_token": "v",
+        "whatsapp_access_token": "t",
     }
     with pytest.raises(ValueError, match="ANTHROPIC_API_KEY"):
         Settings(**base, anthropic_api_key="")

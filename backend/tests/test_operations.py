@@ -54,6 +54,54 @@ def test_production_guards():
             Settings(**_prod(**bad))
 
 
+_REAL_LINE = {
+    "whatsapp_mock_mode": False,
+    "whatsapp_app_secret": "s",
+    "whatsapp_verify_token": "v",
+    "whatsapp_access_token": "t",
+}
+
+
+def test_production_refuses_mock_ai_on_real_whatsapp_line():
+    with pytest.raises(ValueError, match="sahte"):
+        Settings(**_prod(**_REAL_LINE, ai_provider="mock"))
+    with pytest.raises(ValueError, match="ANTHROPIC_API_KEY"):
+        Settings(**_prod(**_REAL_LINE, ai_provider="anthropic", anthropic_api_key=""))
+    Settings(**_prod(**_REAL_LINE, ai_provider="anthropic", anthropic_api_key="sk-ant-x"))
+    # Hat henüz mock iken (env_olustur.py çıktısı) anahtar boş bırakılabilir; operatör sonra doldurur
+    Settings(**_prod(ai_provider="anthropic", anthropic_api_key="", whatsapp_mock_mode=True))
+    Settings(**_prod(ai_provider="mock", whatsapp_mock_mode=True))
+
+
+def _env_generator():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "ops" / "env_olustur.py"
+    if not path.exists():
+        pytest.skip("ops/env_olustur.py bu ortamda yok (konteyner yalnızca backend/ klasörünü görür)")
+    spec = importlib.util.spec_from_file_location("env_olustur", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_env_generator_output_passes_production_guards():
+    text = _env_generator().build("panel.ornek.org", "it@ornek.org")
+    env = {}
+    for line in text.splitlines():
+        if line and not line.startswith("#") and "=" in line:
+            k, _, v = line.partition("=")
+            env[k.lower()] = v
+    assert env["ai_provider"] == "anthropic" and env["anthropic_api_key"] == ""
+    assert env["ai_monthly_budget_usd"] == "50" and env["assistant_auto_reply"] == "false"
+    assert env["smtp_host"] == "" and "smtp_port" in env and "smtp_from" in env
+    assert env["whatsapp_default_district"] == "İstanbul/Bakırköy"
+    s = Settings(_env_file=None, **env)
+    assert s.is_production and s.ai_provider == "anthropic" and s.assistant_auto_reply is False
+    assert s.whatsapp_default_district == "İstanbul/Bakırköy"
+
+
 def test_scrub_event_removes_personal_data():
     event = {
         "request": {

@@ -194,3 +194,23 @@ async def test_dedup_does_not_cross_sources(db, mock_client):
     )
     staff, _ = await store_media(db, mock_client, data, "x.png", created_by=None)
     assert inbound.id != staff.id and staff.source == "staff"
+
+
+async def test_fetch_keeps_changes_made_during_download(client, db, sessionmaker_, mock_client, queued, monkeypatch):
+    """İndirme sürerken asistan mesajı işlerse (assistant_done) indirme sonucu bu işareti silmemeli."""
+    mock_client.media["mid-race"] = (_png("purple"), "image/png")
+    mid = await _send(client, db, queued, "mid-race")
+    await db.get(Message, mid)  # mesaj bu oturumda önceden okunmuş (eski içerik)
+    original = mock_client.download_media
+
+    async def slow_download(media_id):
+        async with sessionmaker_() as other:
+            row = await other.get(Message, mid)
+            row.content = {**row.content, "assistant_done": True}
+            await other.commit()
+        return await original(media_id)
+
+    monkeypatch.setattr(mock_client, "download_media", slow_download)
+    await _fetch(db, mid, mock_client)
+    content = (await db.get(Message, mid)).content
+    assert content["assistant_done"] is True and content["asset_id"]

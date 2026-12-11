@@ -129,8 +129,15 @@ class Settings(BaseSettings):
                 self.whatsapp_app_secret and self.whatsapp_verify_token and self.whatsapp_access_token
             ):
                 raise ValueError("Gerçek modda WhatsApp anahtarları (.env) zorunludur.")
-            if self.ai_provider == "anthropic" and not self.anthropic_api_key:
-                raise ValueError("AI_PROVIDER=anthropic için ANTHROPIC_API_KEY (.env) zorunludur.")
+            # Hat mock iken (env_olustur.py çıktısı) anahtar boş olabilir; gerçek hatta geçmeden operatör doldurur
+            if not self.whatsapp_mock_mode:
+                if self.ai_provider == "mock":
+                    raise ValueError(
+                        "Gerçek WhatsApp hattında sahte (mock) yapay zekâ kullanılamaz: "
+                        "AI_PROVIDER=anthropic ve ANTHROPIC_API_KEY (.env) ayarlayın."
+                    )
+                if not self.anthropic_api_key:
+                    raise ValueError("AI_PROVIDER=anthropic için ANTHROPIC_API_KEY (.env) zorunludur.")
         return self
 
     @property

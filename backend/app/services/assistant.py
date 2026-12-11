@@ -7,7 +7,8 @@ beklenerek (art arda gelen mesajlar tek seferde) işlenir:
   2. Vatandaş "görevli" yazdıysa konuşma görevliye aktarılır, yapay zekâ çağrılmaz.
   3. Maskelenmiş metin yapay zekâya gönderilir; cevap şemaya göre şikâyet kaydına dönüşür.
   4. Cevap ancak otomatik cevap açık, güven >= 0.8 ve niyet şikâyet/soru/selamlaşma ise doğrudan gider;
-     aksi halde taslak olarak kalır ve ilçe yöneticilerine bildirim düşer.
+     aksi halde taslak olarak kalır ve ilçe yöneticilerine bildirim düşer. Gerçek WhatsApp hattında sahte
+     (mock) yapay zekâ çalışıyorsa otomatik cevap kapalı sayılır.
   5. Yapay zekâ hata verirse ya da bütçe dolduysa sabit alındı mesajı gider, şikâyet incelemeye düşer.
 
 Yapay zekâya vatandaşın adı ve telefonu gitmez; metin `redact` ile maskelenir.
@@ -22,17 +23,18 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.ai import AiBudgetExceeded, AiError, AiProvider, ensure_budget, record_usage, redact
+from app.ai import AiBudgetExceeded, AiError, AiProvider, MockAiProvider, ensure_budget, record_usage, redact
 from app.ai.prompts import ASSISTANT_SCHEMA, INTENTS, SYSTEM_PROMPT, build_user_prompt
 from app.core.config import get_settings
-from app.flows.engine import normalize, region_admins
+from app.flows.engine import HANDOFF_KEYWORD, normalize, region_admins
 from app.models import Authority, Complaint, Conversation, District, Member, Message, Notification, Province
 from app.models.complaint import COMPLAINT_CATEGORIES
 from app.models.enums import ComplaintStatus, ConversationStatus, MessageDirection, MessageType, Urgency
 from app.services import messaging
+from app.services.complaints import authority_covers_clause
 from app.services.regions_data import neighborhoods_for
 from app.utils.turkish import tr_lower
 from app.whatsapp.client import WhatsAppClient
@@ -57,7 +59,6 @@ INTRO_TEXT = (
 )
 ACK_TEXT = "Mesajınızı aldık, bir görevlimiz en kısa sürede inceleyecek."
 HANDOFF_TEXT = "Sizi bir görevlimize aktarıyorum."
-HANDOFF_KEYWORD = "görevli"
 
 REASON_AI_FAILED = "Yapay zekâ cevap veremedi"
 REASON_BUDGET = "Yapay zekâ harcama sınırına ulaşıldı"
@@ -65,6 +66,7 @@ REASON_SENSITIVE = "Hassas konu: görevli incelemeli"
 REASON_OFF_TOPIC = "Konu dışı mesaj"
 REASON_LOW_CONFIDENCE = "Yapay zekâ cevabından emin değil"
 REASON_AUTO_OFF = "Otomatik cevap kapalı"
+REASON_MOCK_AI = "Gerçek WhatsApp hattında sahte (mock) yapay zekâ çalışıyor; otomatik cevap kapalı"
 REASON_SEND_FAILED = "Cevap gönderilemedi"
 REASON_NO_REPLY = "Yapay zekâ cevap metni üretmedi"
 REASON_STAFF_TOOK_OVER = "Görevli konuşmayı devraldı"
@@ -243,9 +245,7 @@ async def _region_context(db: AsyncSession, conv: Conversation) -> tuple[str | N
 
 async def _authorities(db: AsyncSession, conv: Conversation) -> list[Authority]:
     stmt = select(Authority).where(
-        Authority.is_active.is_(True),
-        or_(Authority.province_id.is_(None), Authority.province_id == conv.province_id),
-        or_(Authority.district_id.is_(None), Authority.district_id == conv.district_id),
+        Authority.is_active.is_(True), authority_covers_clause(conv.province_id, conv.district_id)
     )
     return list((await db.execute(stmt.order_by(Authority.name))).scalars())
 
@@ -318,9 +318,14 @@ async def process_conversation(
     batch = _batch(messages)
     existing = await _open_complaint(db, member, lock=True)
     if data is None:
-        complaint = await _fallback(db, client, member, conv, batch, existing, failure or REASON_AI_FAILED)
+        complaint = await _fallback(db, client, member, conv, batch, existing, failure or REASON_AI_FAILED, names)
     else:
-        complaint = await _apply(db, client, member, conv, batch, existing, data, neighborhoods, authorities)
+        # Gerçek hatta sahte yapay zekânın cevabı vatandaşa gitmez: otomatik cevap kapalı sayılır
+        mock_on_real_line = not get_settings().whatsapp_mock_mode and isinstance(ai, MockAiProvider)
+        complaint = await _apply(
+            db, client, member, conv, batch, existing, data, neighborhoods, authorities,
+            auto_reply_blocked=REASON_MOCK_AI if mock_on_real_line else None,
+        )  # fmt: skip
     _mark_done(messages)
     await db.commit()
     return complaint
@@ -347,13 +352,15 @@ async def _fallback(
     batch: _Batch,
     existing: Complaint | None,
     reason: str,
+    names: list[str],
 ) -> Complaint:
+    # Özet panelde ve mercii e-postası taslağında görünür: vatandaşın adı ve telefonu maskelenir
     complaint = existing or Complaint(
         member_id=member.id,
         conversation_id=conv.id,
         province_id=conv.province_id,
         district_id=conv.district_id,
-        summary=(batch.text or "(Metinsiz medya mesajı)")[:1000],
+        summary=(redact(batch.text, names=names) if batch.text else "(Metinsiz medya mesajı)")[:1000],
     )
     if existing is None:
         db.add(complaint)
@@ -380,6 +387,8 @@ async def _apply(
     data: dict[str, Any],
     neighborhoods: list[str] | None,
     authorities: list[Authority],
+    *,
+    auto_reply_blocked: str | None = None,
 ) -> Complaint | None:
     s = get_settings()
     intent = data.get("intent") if data.get("intent") in INTENTS else "sensitive"
@@ -429,12 +438,15 @@ async def _apply(
         _attach(complaint, batch)
         await db.flush()
 
-    auto = s.assistant_auto_reply and confidence >= CONFIDENCE_THRESHOLD and intent in AUTO_INTENTS
+    auto_reply = s.assistant_auto_reply and auto_reply_blocked is None
+    auto = auto_reply and confidence >= CONFIDENCE_THRESHOLD and intent in AUTO_INTENTS
     if conv.bot_active and auto and reply and await _send(db, client, member, conv, reply):
         return complaint
 
     if not conv.bot_active:
         reason = REASON_STAFF_TOOK_OVER
+    elif auto_reply_blocked is not None:
+        reason = auto_reply_blocked
     elif not s.assistant_auto_reply:
         reason = REASON_AUTO_OFF
     elif intent == "sensitive":

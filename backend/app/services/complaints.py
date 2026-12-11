@@ -11,10 +11,10 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Complaint, MediaAsset, Member, Template
+from app.models import Authority, Complaint, MediaAsset, Member, Template
 from app.models.enums import ComplaintStatus, TemplateStatus
 from app.services import messaging
 from app.services.mailer import Attachment
@@ -35,6 +35,9 @@ STATUS_NOTICES: dict[ComplaintStatus, str] = {
     ComplaintStatus.RESOLVED: "çözüldü olarak işaretlendi",
 }
 
+# Gelen dosyaların adı uzantısızdır (image-xxxx); e-posta ekinde uzantı MIME türünden verilir
+ATTACHMENT_EXTENSIONS = {"image/jpeg": "jpg", "image/png": "png", "video/mp4": "mp4", "video/3gpp": "3gp"}
+
 EMAIL_FOOTER = (
     "Bu başvuru, vatandaşımızın talebi üzerine Zafer Partisi Bakırköy İlçe Başkanlığı aracılığıyla iletilmiştir."
 )
@@ -46,6 +49,31 @@ def complaint_topic(c: Complaint) -> str:
         return c.category
     first = (c.summary or "").strip().splitlines()[0] if (c.summary or "").strip() else "Şikâyet"
     return first if len(first) <= 60 else first[:57].rstrip() + "..."
+
+
+def authority_covers(a: Authority, province_id: int | None, district_id: int | None) -> bool:
+    """Mercii genelse ya da il/ilçesi şikâyetin il/ilçesini kapsıyorsa geçerlidir (asistanın kuralı)."""
+    return (a.province_id is None or a.province_id == province_id) and (
+        a.district_id is None or a.district_id == district_id
+    )
+
+
+def authority_covers_clause(province_id: int | None, district_id: int | None) -> ColumnElement[bool]:
+    """`authority_covers` kuralının SQL karşılığı."""
+    return and_(
+        or_(Authority.province_id.is_(None), Authority.province_id == province_id),
+        or_(Authority.district_id.is_(None), Authority.district_id == district_id),
+    )
+
+
+def attachment_filename(name: str | None, mime: str, index: int) -> str:
+    """Ek adı; uzantısız dosyaya MIME türünden uzantı eklenir (image/jpeg → .jpg)."""
+    base = name or f"kanit-{index}"
+    ext = ATTACHMENT_EXTENSIONS.get(mime)
+    known = (f".{ext}", ".jpeg") if ext == "jpg" else (f".{ext}",)
+    if ext and not base.lower().endswith(known):
+        return f"{base}.{ext}"
+    return base
 
 
 def _format_phone(phone: str | None) -> str | None:
@@ -60,7 +88,8 @@ class ForwardEmail:
     body: str
     attachments: list[Attachment]
     skipped_for_size: int
-    missing: int
+    # Kaydı ya da diskteki dosyası okunamadığı için eklenemeyen kanıt sayısı
+    unreadable: int
 
 
 async def build_forward_email(
@@ -74,7 +103,7 @@ async def build_forward_email(
 ) -> ForwardEmail:
     attachments: list[Attachment] = []
     total = 0
-    skipped = missing = 0
+    skipped = unreadable = 0
     ids = list(complaint.evidence_asset_ids or [])
     assets = (
         {a.id: a for a in (await db.execute(select(MediaAsset).where(MediaAsset.id.in_(ids)))).scalars()} if ids else {}
@@ -82,20 +111,21 @@ async def build_forward_email(
     for asset_id in ids:
         asset = assets.get(asset_id)
         if asset is None:
-            missing += 1
+            unreadable += 1
             continue
         try:
             path = media_path(asset)
             data = path.read_bytes()
         except (MediaValidationError, OSError):
             log.warning("Kanıt dosyası okunamadı (asset=%s)", asset_id)
-            missing += 1
+            unreadable += 1
             continue
         if total + len(data) > MAX_ATTACHMENT_BYTES:
             skipped += 1
             continue
         total += len(data)
-        attachments.append((asset.original_filename or f"kanit-{len(attachments) + 1}", data, asset.mime_type))
+        name = attachment_filename(asset.original_filename, asset.mime_type, len(attachments) + 1)
+        attachments.append((name, data, asset.mime_type))
 
     parts = [body.strip()]
     if include_identity:
@@ -106,13 +136,15 @@ async def build_forward_email(
         parts.append("\n".join(identity))
     if skipped:
         parts.append(f"Not: {skipped} dosya boyut nedeniyle eklenmedi.")
+    if unreadable:
+        parts.append(f"Not: {unreadable} dosya okunamadığı için eklenmedi.")
     parts.append(f"--\n{EMAIL_FOOTER}")
     return ForwardEmail(
         subject=" ".join(subject.split()),  # başlıkta satır sonu olamaz
         body="\n\n".join(parts) + "\n",
         attachments=attachments,
         skipped_for_size=skipped,
-        missing=missing,
+        unreadable=unreadable,
     )
 
 

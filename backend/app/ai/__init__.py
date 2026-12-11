@@ -8,6 +8,7 @@ from app.ai.provider import (
     AnthropicProvider,
     MockAiProvider,
     get_ai_provider,
+    make_ai_provider,
     set_ai_provider,
 )
 from app.ai.redact import redact
@@ -22,6 +23,7 @@ __all__ = [
     "MockAiProvider",
     "ensure_budget",
     "get_ai_provider",
+    "make_ai_provider",
     "month_spend",
     "record_usage",
     "redact",

@@ -3,7 +3,8 @@
 Gelen her mesajda (webhook → `on_inbound`):
   1. Sistem akışları (ör. global DURDUR/BAŞLAT) her durumda önce değerlendirilir — KVKK gereği rıza geri
      alımı, konuşma bir temsilcideyken veya başka bir akış yanıt beklerken de çalışmalıdır.
-  2. Yanıt bekleyen (WAITING_INPUT) bir akış oturumu varsa, mesaj o soruya yanıt olarak işlenir.
+  2. Yanıt bekleyen (WAITING_INPUT) bir akış oturumu varsa, mesaj o soruya yanıt olarak işlenir. Vatandaş
+     "görevli" yazdıysa oturum iptal edilir ve mesaj akışa verilmez (görevliye aktarmayı asistan yapar).
   3. Konuşma temsilciye devredilmişse (bot_active=false) yeni akış başlatılmaz.
   4. Aktif akışlar öncelik sırasıyla tetikleyicileriyle (anahtar kelime / buton / şablon) eşleştirilir.
 
@@ -63,6 +64,8 @@ ACTIVE = (FlowRunStatus.RUNNING, FlowRunStatus.WAITING_INPUT)
 MAX_RETRIES = 2
 PAGE_SIZE = 9  # 10 satır sınırı: 9 seçenek + "Diğer seçenekler"
 MORE_PREFIX = "__more__:"
+# Vatandaş bu kelimeyi yazınca konuşma görevliye aktarılır (asistan); bekleyen akış sorusu iptal edilir
+HANDOFF_KEYWORD = "görevli"
 _PUNCT = re.compile(r"[^\w\s]", re.UNICODE)
 _SPACES = re.compile(r"\s+")
 _VAR = re.compile(r"\{\{\s*([\w.]+)\s*\}\}")
@@ -165,6 +168,10 @@ class Engine:
             )
         ).scalar_one_or_none()
         if run is not None:
+            if event.type == MessageType.TEXT and normalize(event.text) == HANDOFF_KEYWORD:
+                # "İstediğiniz an görevli yazabilirsiniz": akış sorusuna cevap sayılmaz, asistana gider
+                await self._cancel_active(member.id, reason=f"handoff:{HANDOFF_KEYWORD}")
+                return None
             if run.expires_at is not None and run.expires_at < self.now:
                 run.status = FlowRunStatus.EXPIRED
             else:
@@ -552,7 +559,9 @@ class Engine:
         body = self.render(d.get("body", ""), member, run.context)
         assignee = admins[0] if admins else None
         for u in admins:
-            self.db.add(Notification(user_id=u.id, type="flow", title=title, body=body, link=f"/inbox/{conv.id}"))
+            self.db.add(
+                Notification(user_id=u.id, type="flow", title=title, body=body, link=f"/gelen-kutusu?k={conv.id}")
+            )
         self.db.add(
             Task(
                 title=title,
@@ -595,7 +604,7 @@ class Engine:
                     type="handoff",
                     title="Canlı destek talebi",
                     body=f"{member.full_name} canlı temsilci bekliyor.",
-                    link=f"/inbox/{conv.id}",
+                    link=f"/gelen-kutusu?k={conv.id}",
                 )
             )
         run.status = FlowRunStatus.HANDED_OFF

@@ -1,7 +1,8 @@
 """E-posta gönderimi (şikâyetin mercie iletilmesi).
 
 SMTP ayarları yalnızca `.env` dosyasından gelir. `SMTP_HOST` boşsa `MockMailer` kullanılır: e-posta
-dışarı çıkmaz, `outbox` listesinde tutulur (geliştirme/test). Parola hiçbir zaman günlüğe yazılmaz.
+dışarı çıkmaz, `outbox` listesinde tutulur (geliştirme/test). Gerçek WhatsApp hattında SMTP_HOST boşsa
+şikâyet iletme ucu 503 döner (sahte posta kutusuna "iletildi" denmez). Parola hiçbir zaman günlüğe yazılmaz.
 """
 
 from __future__ import annotations

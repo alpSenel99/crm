@@ -576,3 +576,173 @@ async def test_assigned_volunteer_reads_complaint_conversation_and_evidence(clie
     # konuşma listesinde de görünmez (scope_query genişlemedi)
     r = await client.get("/api/v1/inbox/conversations", headers=h)
     assert str(conv.id) not in {x["id"] for x in r.json()["items"]}
+
+
+async def test_forward_without_smtp_on_real_line_is_503(client, ctx, db, mock_mailer, monkeypatch):
+    from app.core.config import get_settings
+
+    c, _, _ = await _complaint(db, ctx)
+    a = await _authority(db, ctx)
+    monkeypatch.setattr(get_settings(), "whatsapp_mock_mode", False)
+    monkeypatch.setattr(get_settings(), "smtp_host", None)
+    r = await client.post(f"{CURL}/{c.id}/forward", json=_forward_body(a), headers=auth(ctx["tokens"]["ilce_kad"]))
+    assert r.status_code == 503
+    assert r.json()["detail"] == "E-posta (SMTP) yapılandırılmamış; şikâyet iletilemedi."
+    assert mock_mailer.outbox == []
+    db.expunge_all()
+    got = await db.get(Complaint, c.id)
+    assert got.status == ComplaintStatus.NEW and got.forwarded_at is None and got.authority_id is None
+    assert await _audit(db, "complaint.forward", c.id) == []
+
+
+async def test_forward_requires_authority_covering_complaint_region(client, ctx, db, mock_mailer):
+    c, _, _ = await _complaint(db, ctx)
+    usk = await get_district(db, "Üsküdar")
+    h = auth(ctx["tokens"]["il_ist"])  # il yöneticisi Üsküdar merciini görebilir
+    other = Authority(name="Üsküdar Belediyesi", email="u@uskudar.example", province_id=34, district_id=usk.id)
+    province = Authority(name="İstanbul Valiliği", email="v@istanbul.example", province_id=34)
+    general = Authority(name="Genel Mercii", email="g@genel.example")
+    db.add_all([other, province, general])
+    await db.commit()
+    r = await client.post(f"{CURL}/{c.id}/forward", json=_forward_body(other), headers=h)
+    assert r.status_code == 422
+    assert r.json()["detail"] == "Bu mercii şikâyetin bölgesini kapsamıyor."
+    assert mock_mailer.outbox == []
+    r = await client.post(f"{CURL}/{c.id}/forward", json=_forward_body(province), headers=h)
+    assert r.status_code == 200, r.text
+    c2, _, _ = await _complaint(db, ctx)
+    r = await client.post(f"{CURL}/{c2.id}/forward", json=_forward_body(general), headers=h)
+    assert r.status_code == 200, r.text
+
+
+async def test_forward_attachment_names_and_unreadable_note(client, ctx, db, mock_mailer):
+    from pathlib import Path
+
+    from app.core.config import get_settings
+    from app.models import MediaAsset
+
+    c, _, _ = await _complaint(db, ctx, assets=0)
+    named = await _evidence(db, name="image-abc123")
+    jpeg = await _evidence(db, _png_bytes("blue"), name="video-xyz")
+    jpeg.mime_type = "image/jpeg"
+    gone = await _evidence(db, uuid.uuid4().bytes, name="image-gone")  # benzersiz: başka testin dosyası silinmesin
+    await db.flush()
+    (Path(get_settings().media_root) / gone.storage_path).unlink()
+    row = await db.get(Complaint, c.id)
+    row.evidence_asset_ids = [named.id, jpeg.id, gone.id]
+    await db.commit()
+    a = await _authority(db, ctx)
+    body = _forward_body(a, include_identity=True, identity_consent_confirmed=True)
+    r = await client.post(f"{CURL}/{c.id}/forward", json=body, headers=auth(ctx["tokens"]["ilce_kad"]))
+    assert r.status_code == 200, r.text
+    mail = mock_mailer.outbox[0]
+    assert [f for f, _, _ in mail["attachments"]] == ["image-abc123.png", "video-xyz.jpg"]
+    assert "1 dosya okunamadığı için eklenmedi" in mail["body"]
+    log = (await _audit(db, "complaint.forward", c.id))[0]
+    assert log.after["include_identity"] is True and log.after["identity_consent_confirmed"] is True
+    assert log.after["unreadable_files"] == 1
+    assert isinstance(await db.get(MediaAsset, gone.id), MediaAsset)
+
+
+def test_attachment_filename_extension():
+    from app.services.complaints import attachment_filename
+
+    assert attachment_filename("image-1", "image/jpeg", 1) == "image-1.jpg"
+    assert attachment_filename("video-1", "video/mp4", 1) == "video-1.mp4"
+    assert attachment_filename("video-2", "video/3gpp", 1) == "video-2.3gp"
+    assert attachment_filename("foto.png", "image/png", 1) == "foto.png"
+    assert attachment_filename(None, "image/png", 3) == "kanit-3.png"
+    assert attachment_filename("belge", "application/octet-stream", 1) == "belge"
+
+
+async def test_complaint_reply_stops_bot_and_assigns_conversation(client, ctx, db, mock_client):
+    from app.models import Flow, FlowRun
+    from app.models.enums import ConversationStatus, FlowRunStatus
+
+    c, m, conv = await _complaint(db, ctx)
+    flow = Flow(key=f"test-{uuid.uuid4().hex[:8]}", name="Test akışı")
+    db.add(flow)
+    await db.flush()
+    run = FlowRun(flow_id=flow.id, flow_version=1, member_id=m.id, conversation_id=conv.id,
+                  status=FlowRunStatus.WAITING_INPUT)  # fmt: skip
+    db.add(run)
+    await db.commit()
+    r = await client.post(
+        f"{CURL}/{c.id}/reply", json={"text": "Takip ediyoruz."}, headers=auth(ctx["tokens"]["ilce_kad"])
+    )
+    assert r.status_code == 200, r.text
+    db.expunge_all()
+    got = await db.get(Conversation, conv.id)
+    assert got.bot_active is False
+    assert got.assigned_user_id == ctx["users"]["ilce_kad"].id and got.status == ConversationStatus.ASSIGNED
+    assert (await db.get(FlowRun, run.id)).status == FlowRunStatus.HANDED_OFF
+
+    # zaten atanmış konuşmanın sahibi değişmez
+    c2, _, conv2 = await _complaint(db, ctx)
+    conv2 = await db.get(Conversation, conv2.id)
+    conv2.assigned_user_id = ctx["users"]["il_ist"].id
+    await db.commit()
+    r = await client.post(f"{CURL}/{c2.id}/reply", json={"text": "Tamam."}, headers=auth(ctx["tokens"]["ilce_kad"]))
+    assert r.status_code == 200, r.text
+    db.expunge_all()
+    got2 = await db.get(Conversation, conv2.id)
+    assert got2.bot_active is False and got2.assigned_user_id == ctx["users"]["il_ist"].id
+
+
+async def test_assigned_evidence_respects_super_admin_2fa_rule(client, ctx, db, monkeypatch):
+    from app.core.config import get_settings
+
+    sup = ctx["users"]["super"]
+    c, _, _ = await _complaint(db, ctx, assigned_user_id=sup.id)
+    h = auth(ctx["tokens"]["super"])
+    url = f"/api/v1/media/{c.evidence_asset_ids[0]}/file"
+    assert (await client.get(url, headers=h)).status_code == 200
+    monkeypatch.setattr(get_settings(), "require_2fa_for_super_admin", True)
+    assert (await client.get(url, headers=h)).status_code == 404
+
+
+async def test_kvkk_export_and_erasure_cover_complaints_and_media(client, ctx, db):
+    from pathlib import Path
+
+    from app.core.config import get_settings
+    from app.models import MediaAsset, Message
+    from app.models.enums import MessageDirection, MessageStatus, MessageType
+
+    c, m, conv = await _complaint(db, ctx, assets=1, location_text="Moda Caddesi No: 5")
+    own = await _evidence(db, uuid.uuid4().bytes)
+    shared = await _evidence(db, uuid.uuid4().bytes)
+    _, m2, conv2 = await _complaint(db, ctx, name="Başka Kişi", assets=0)
+    for member, cv, asset in ((m, conv, own), (m, conv, shared), (m2, conv2, shared)):
+        db.add(
+            Message(
+                conversation_id=cv.id, member_id=member.id, direction=MessageDirection.INBOUND,
+                type=MessageType.IMAGE, content={"media_id": "x", "asset_id": str(asset.id)},
+                status=MessageStatus.RECEIVED,
+            )
+        )  # fmt: skip
+    await db.commit()
+    evidence_id = c.evidence_asset_ids[0]
+    root = Path(get_settings().media_root)
+    paths = {a: root / (await db.get(MediaAsset, a)).storage_path for a in (evidence_id, own.id, shared.id)}
+    h = auth(ctx["tokens"]["il_ist"])
+
+    e = await client.get(f"/api/v1/members/{m.id}/kvkk-export", headers=h)
+    assert e.status_code == 200, e.text
+    [exp] = e.json()["complaints"]
+    assert exp["category"] == "Temizlik ve çöp" and exp["status"] == "NEW" and exp["neighborhood"] == "Caferağa"
+    assert exp["summary"] == c.summary and exp["location_text"] == "Moda Caddesi No: 5"
+    assert exp["created_at"] and "forwarded_at" in exp and "resolved_at" in exp and exp["evidence_files"] == 1
+
+    r = await client.post(
+        f"/api/v1/members/{m.id}/anonymize", json={"confirm": True, "reason": "KVKK başvurusu"}, headers=h
+    )
+    assert r.status_code == 204, r.text
+    db.expunge_all()
+    got = await db.get(Complaint, c.id)
+    assert got.summary == "[KVKK kapsamında silindi]" and got.evidence_asset_ids == []
+    assert got.location_text is None and got.draft_reply is None and got.neighborhood is None
+    assert got.email_subject is None and got.email_body is None
+    # yalnızca bu üyeye ait gelen dosyalar silinir; başka üyenin de gönderdiği dosya kalır
+    assert await db.get(MediaAsset, evidence_id) is None and not paths[evidence_id].exists()
+    assert await db.get(MediaAsset, own.id) is None and not paths[own.id].exists()
+    assert await db.get(MediaAsset, shared.id) is not None and paths[shared.id].exists()

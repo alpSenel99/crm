@@ -70,6 +70,30 @@ WHATSAPP_ACCESS_TOKEN=
 WHATSAPP_APP_SECRET=
 WHATSAPP_VERIFY_TOKEN={verify_token}
 WHATSAPP_APP_ID=
+# Bölgesi bilinmeyen kişilerin yazdığında düşeceği bölge ("İl/İlçe"); boş bırakılırsa kapalı
+WHATSAPP_DEFAULT_DISTRICT=İstanbul/Bakırköy
+
+# --- Şikâyet asistanı (yapay zekâ): docs/canliya-gecis.md ---
+# Gerçek WhatsApp hattında (WHATSAPP_MOCK_MODE=false) sahte yapay zekâ ile uygulama açılmaz.
+AI_PROVIDER=anthropic
+# Anthropic konsolundan alınan anahtarı buraya yazın. Hat mock iken boş kalabilir; gerçek hatta geçmeden
+# doldurulmalıdır (boşsa uygulama açılmaz).
+ANTHROPIC_API_KEY=
+# Aylık yapay zekâ harcama sınırı (ABD doları); aşılınca asistan sabit "aldık" mesajına döner
+AI_MONTHLY_BUDGET_USD=50
+# İlk hafta false: asistanın her cevabı taslak olarak bekler, görevli onaylayıp gönderir.
+# Cevaplar bir hafta boyunca kontrol edildikten sonra true yapılabilir.
+ASSISTANT_AUTO_REPLY=false
+
+# --- E-posta (şikâyeti mercie iletme): docs/canliya-gecis.md ---
+# SMTP_HOST boşken gerçek hatta şikâyet iletilemez (panel hata verir). Kurumsal e-posta sağlayıcınızın
+# SMTP bilgilerini yazın; 587 için SMTP_STARTTLS=true, 465 için false.
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASSWORD=
+SMTP_FROM=
+SMTP_STARTTLS=true
 
 # --- İlk kurulum ---
 # İlk merkez yöneticisi. Parola boşsa rastgele üretilir ve "migrate" servis loguna bir kez yazılır:

@@ -152,19 +152,6 @@ def _can_handle(target: User, conv: Conversation) -> bool:
     return region_contains(target, conv.province_id, conv.district_id)
 
 
-async def _stop_bot(db: DB, conv: Conversation) -> None:
-    """Temsilci devraldığında bot susar; yanıt bekleyen akış oturumu temsilciye devredilmiş sayılır."""
-    conv.bot_active = False
-    await db.execute(
-        update(FlowRun)
-        .where(
-            FlowRun.conversation_id == conv.id,
-            FlowRun.status.in_([FlowRunStatus.RUNNING, FlowRunStatus.WAITING_INPUT]),
-        )
-        .values(status=FlowRunStatus.HANDED_OFF)
-    )
-
-
 # ------------------------------------------------------------------ konuşmalar
 @router.get("/inbox/summary", summary="Gelen kutusu sayaçları")
 async def summary(db: DB, user: Reader) -> dict[str, int]:
@@ -320,10 +307,7 @@ async def reply(conv_id: uuid.UUID, body: ReplyIn, db: DB, user: Replier, client
         raise HTTPException(status.HTTP_409_CONFLICT, detail={"code": "WINDOW_CLOSED", "message": str(e)}) from None
     except WhatsAppError as e:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail={"code": "WHATSAPP_ERROR", "message": str(e)}) from None
-    await _stop_bot(db, conv)
-    if conv.assigned_user_id is None:
-        conv.assigned_user_id = user.id
-        conv.status = ConversationStatus.ASSIGNED
+    await messaging.staff_takeover(db, conv, user.id)
     await db.commit()
     return msg
 
@@ -347,7 +331,7 @@ async def assign(conv_id: uuid.UUID, body: AssignIn, db: DB, user: Assigner, met
             )
         conv.assigned_user_id = target.id
         conv.status = ConversationStatus.ASSIGNED
-        await _stop_bot(db, conv)
+        await messaging.stop_bot(db, conv)
         if target.id != user.id:
             db.add(
                 Notification(
@@ -413,7 +397,7 @@ async def set_bot(conv_id: uuid.UUID, db: DB, user: Assigner, active: Annotated[
     if active:
         conv.bot_active = True
     else:
-        await _stop_bot(db, conv)
+        await messaging.stop_bot(db, conv)
     await db.commit()
     return ConversationOut(**_conv_out(conv, member, user, None))
 

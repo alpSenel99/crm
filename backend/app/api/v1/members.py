@@ -22,6 +22,7 @@ from app.services.members import (
     get_scoped_member,
     kvkk_export,
     member_snapshot,
+    remove_files,
     resolve_member_region,
     set_consent,
     validate_neighborhood,
@@ -319,7 +320,7 @@ async def member_anonymize(
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Üye zaten anonimleştirilmiş.")
     if not region_contains(user, member.province_id, member.district_id):
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Bu üye için yetkiniz yok.")
-    await anonymize(db, member)
+    files = await anonymize(db, member)
     # Denetim kaydında kişisel veri tutulmaz: sadece kim, ne zaman, hangi kayıt, gerekçe
     await audit.log(
         db,
@@ -329,7 +330,8 @@ async def member_anonymize(
         entity_id=member.id,
         province_id=member.province_id,
         district_id=member.district_id,
-        after={"reason": reason},
+        after={"reason": reason, "deleted_media_files": len(files)},
         meta=meta,
     )
     await db.commit()
+    remove_files(files)  # dosyalar ancak işlem onaylandıktan sonra diskten silinir

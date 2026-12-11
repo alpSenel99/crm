@@ -14,8 +14,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 
 from app.api.deps import DB, Meta, require
+from app.core.config import get_settings
 from app.core.logging import mask_phone
-from app.models import Authority, Complaint, MediaAsset, Member, User
+from app.models import Authority, Complaint, Conversation, MediaAsset, Member, User
 from app.models.enums import ComplaintStatus, UserRole
 from app.rbac.roles import Perm, has_permission
 from app.rbac.scoping import region_contains, scope_query
@@ -57,7 +58,7 @@ Replier = Annotated[User, Depends(_replier)]
 async def _get(db: DB, user: User, complaint_id: uuid.UUID, *, lock: bool = False) -> tuple[Complaint, Member]:
     stmt = scope_query(select(Complaint), Complaint, user).where(Complaint.id == complaint_id)
     if lock:
-        stmt = stmt.with_for_update(of=Complaint)
+        stmt = stmt.with_for_update(of=Complaint).execution_options(populate_existing=True)
     c = (await db.execute(stmt)).scalar_one_or_none()
     if c is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Şikâyet bulunamadı.")
@@ -181,6 +182,10 @@ async def get_complaint(complaint_id: uuid.UUID, db: DB, user: Reader):
 # ------------------------------------------------------------------ yazma
 @router.post("/{complaint_id}/reply", response_model=ComplaintDetail, summary="Cevabı vatandaşa gönder")
 async def reply(complaint_id: uuid.UUID, body: ComplaintReplyIn, db: DB, user: Replier, client: Client, meta: Meta):
+    # Gelen kutusundaki cevap gibi: görevli yazınca bot susar. Kilit sırası asistanla aynıdır (önce konuşma,
+    # sonra şikâyet); ters sıra kilitlenmeye yol açabilir.
+    _, member = await _get(db, user, complaint_id)
+    conv = await messaging.lock_open_conversation(db, member)
     c, member = await _get(db, user, complaint_id, lock=True)
     text = body.text.strip()
     if not text:
@@ -197,6 +202,10 @@ async def reply(complaint_id: uuid.UUID, body: ComplaintReplyIn, db: DB, user: R
             status.HTTP_502_BAD_GATEWAY,
             detail={"code": "WHATSAPP_ERROR", "message": "Mesaj WhatsApp'a iletilemedi; tekrar deneyin."},
         )
+    # Açık konuşma yoksa mesaj yeni bir konuşma açmıştır (henüz başka kimse görmüyor)
+    conv = conv or await db.get(Conversation, msg.conversation_id)
+    if conv is not None:
+        await messaging.staff_takeover(db, conv, user.id)
     before = _snapshot(c)
     c.draft_reply = text
     c.needs_review = False
@@ -227,6 +236,12 @@ async def forward(
     mailer: MailerDep,
     meta: Meta,
 ):
+    s = get_settings()
+    if not s.whatsapp_mock_mode and not s.smtp_host:
+        # Gerçek hatta sahte posta kutusuna "iletildi" denip vatandaşa haber gitmesin
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, detail="E-posta (SMTP) yapılandırılmamış; şikâyet iletilemedi."
+        )
     if body.include_identity and not body.identity_consent_confirmed:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -236,6 +251,8 @@ async def forward(
     if c.status == ComplaintStatus.CLOSED:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Kapatılmış şikâyet iletilemez.")
     authority = await _authority(db, user, body.authority_id)
+    if not svc.authority_covers(authority, c.province_id, c.district_id):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Bu mercii şikâyetin bölgesini kapsamıyor.")
     email = await svc.build_forward_email(
         db, c, member, subject=body.subject, body=body.body, include_identity=body.include_identity
     )
@@ -262,7 +279,9 @@ async def forward(
         "message_id": message_id,
         "attachments": len(email.attachments),
         "skipped_for_size": email.skipped_for_size,
+        "unreadable_files": email.unreadable,
         "include_identity": body.include_identity,
+        "identity_consent_confirmed": body.identity_consent_confirmed,
     }
     await audit.log(
         db,

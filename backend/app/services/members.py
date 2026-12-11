@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
+import logging
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from fastapi import HTTPException, status
@@ -11,11 +14,13 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import (
+    Complaint,
     ConsentEvent,
     Conversation,
     District,
     EventAttendance,
     InternalNote,
+    MediaAsset,
     Member,
     Message,
     Province,
@@ -24,9 +29,13 @@ from app.models import (
 )
 from app.models.enums import ConsentAction, UserRole
 from app.rbac.scoping import region_contains, scope_query
+from app.services.media import MediaValidationError, media_path
 from app.services.regions_data import neighborhoods_for
 
+log = logging.getLogger("app.members")
+
 ANONYMOUS_NAME = "Anonim Üye"
+ERASED_TEXT = "[KVKK kapsamında silindi]"
 
 
 async def get_scoped_member(
@@ -139,6 +148,9 @@ async def kvkk_export(db: AsyncSession, member: Member) -> dict[str, Any]:
     volunteer = (
         await db.execute(select(VolunteerApplication).where(VolunteerApplication.member_id == member.id))
     ).scalars()
+    complaints = (
+        await db.execute(select(Complaint).where(Complaint.member_id == member.id).order_by(Complaint.created_at))
+    ).scalars()
     return {
         "generated_at": datetime.now(UTC).isoformat(),
         "member": {
@@ -173,16 +185,103 @@ async def kvkk_export(db: AsyncSession, member: Member) -> dict[str, Any]:
         "volunteer_applications": [
             {"interest": v.interest, "requested_task": v.requested_task, "status": v.status.value} for v in volunteer
         ],
+        "complaints": [
+            {
+                "category": c.category,
+                "status": c.status.value,
+                "summary": c.summary,
+                "neighborhood": c.neighborhood,
+                "location_text": c.location_text,
+                "created_at": iso(c.created_at),
+                "forwarded_at": iso(c.forwarded_at),
+                "resolved_at": iso(c.resolved_at),
+                "evidence_files": len(c.evidence_asset_ids or []),
+            }
+            for c in complaints
+        ],
     }
 
 
-async def anonymize(db: AsyncSession, member: Member) -> None:
+def _as_uuid(value: Any) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(str(value))
+    except ValueError:
+        return None
+
+
+async def _member_inbound_asset_ids(db: AsyncSession, member_id: uuid.UUID) -> set[uuid.UUID]:
+    """Üyenin mesajlarına ve şikâyet kanıtlarına bağlı dosyalar (mesajlar silinmeden önce okunmalı)."""
+    ids = {
+        _as_uuid(v)
+        for v in (
+            await db.execute(
+                select(Message.content["asset_id"].astext).where(
+                    Message.member_id == member_id, Message.content.has_key("asset_id")
+                )
+            )
+        ).scalars()
+    }
+    for evidence in (
+        await db.execute(select(Complaint.evidence_asset_ids).where(Complaint.member_id == member_id))
+    ).scalars():
+        ids.update(evidence or [])
+    ids.discard(None)
+    return ids  # type: ignore[return-value]
+
+
+async def _delete_inbound_assets(db: AsyncSession, member_id: uuid.UUID, ids: set[uuid.UUID]) -> list[Path]:
+    """Yalnızca bu üyeye ait gelen dosyaları siler; aynı dosyayı gönderen başka üye varsa dosya kalır.
+    Diskten silinecek dosya yolları döner (veritabanı işlemi onaylandıktan sonra silinmeli)."""
+    if not ids:
+        return []
+    shared = {
+        _as_uuid(v)
+        for v in (
+            await db.execute(
+                select(Message.content["asset_id"].astext).where(
+                    Message.member_id != member_id, Message.content["asset_id"].astext.in_([str(i) for i in ids])
+                )
+            )
+        ).scalars()
+    }
+    for evidence in (
+        await db.execute(
+            select(Complaint.evidence_asset_ids).where(
+                Complaint.member_id != member_id, Complaint.evidence_asset_ids.overlap(list(ids))
+            )
+        )
+    ).scalars():
+        shared.update(evidence or [])
+    assets = (
+        await db.execute(select(MediaAsset).where(MediaAsset.id.in_(ids - shared), MediaAsset.source == "inbound"))
+    ).scalars()
+    paths: list[Path] = []
+    for asset in assets:
+        with contextlib.suppress(MediaValidationError):  # yol medya klasörü dışındaysa diske dokunulmaz
+            paths.append(media_path(asset))
+        await db.delete(asset)
+    return paths
+
+
+def remove_files(paths: list[Path]) -> None:
+    """Anonimleştirme onaylandıktan sonra gelen dosyaları diskten siler."""
+    for path in paths:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            log.warning("KVKK: dosya diskten silinemedi: %s", path.name)
+
+
+async def anonymize(db: AsyncSession, member: Member) -> list[Path]:
     """KVKK m.7 unutulma hakkı: kimlik verileri geri döndürülemez şekilde silinir.
 
     Rıza kayıtları (consent_events) ve denetim kayıtları ispat yükümlülüğü nedeniyle korunur;
-    bunlar telefon/isim gibi doğrudan tanımlayıcı içermez.
+    bunlar telefon/isim gibi doğrudan tanımlayıcı içermez. Şikâyetlerin serbest metinleri silinir (kategori,
+    durum ve tarihler istatistik için kalır); yalnızca bu üyeye ait gelen fotoğraf/videolar silinir.
+    Diskten silinecek dosya yolları döner: çağıran, işlemi onayladıktan (commit) sonra `remove_files` çağırır.
     """
     now = datetime.now(UTC)
+    asset_ids = await _member_inbound_asset_ids(db, member.id)
     member.full_name = ANONYMOUS_NAME
     member.search_key = ""
     member.phone = None
@@ -211,3 +310,17 @@ async def anonymize(db: AsyncSession, member: Member) -> None:
         .where(VolunteerApplication.member_id == member.id)
         .values(interest=None, requested_task=None)
     )
+    await db.execute(
+        update(Complaint)
+        .where(Complaint.member_id == member.id)
+        .values(
+            summary=ERASED_TEXT,
+            location_text=None,
+            neighborhood=None,
+            draft_reply=None,
+            email_subject=None,
+            email_body=None,
+            evidence_asset_ids=[],
+        )  # fmt: skip
+    )
+    return await _delete_inbound_assets(db, member.id, asset_ids)

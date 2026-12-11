@@ -197,6 +197,68 @@ async def test_low_confidence_and_auto_reply_off_go_to_draft(db, bakirkoy, mock_
     assert _bodies(mock_client, before) == [] and (await db.get(Complaint, c2.id)).needs_review is True
 
 
+async def test_mock_ai_on_real_line_never_auto_sends(db, bakirkoy, mock_client, mock_ai, monkeypatch):
+    """Gerçek WhatsApp hattında sahte yapay zekâ çalışıyorsa her cevap taslak kalır (otomatik cevap kapalı sayılır)."""
+    monkeypatch.setattr(get_settings(), "whatsapp_mock_mode", False)
+    monkeypatch.setattr(get_settings(), "assistant_auto_reply", True)
+    m, conv = await _citizen(db, bakirkoy)
+    await _inbound(db, m, conv, COMPLAINT_TEXT)
+    mock_ai.next_response = _resp(confidence=0.99)
+    before = len(mock_client.sent)
+    c = await _run(db, conv, mock_client, mock_ai)
+    assert _bodies(mock_client, before) == []
+    c = await db.get(Complaint, c.id)
+    assert c.needs_review is True and c.review_reason == assistant.REASON_MOCK_AI and c.draft_reply
+
+
+async def test_ai_failure_summary_is_masked(db, bakirkoy, mock_client, mock_ai, monkeypatch):
+    async def boom(**kw):
+        raise AiError("servis yok")
+
+    phone = rand_phone()
+    m, conv = await _citizen(db, bakirkoy, name="Ayşe Yılmaz", phone=phone)
+    await _inbound(db, m, conv, f"Ben Ayşe Yılmaz, numaram {phone}. {COMPLAINT_TEXT}")
+    monkeypatch.setattr(mock_ai, "complete_json", boom)
+    c = await _run(db, conv, mock_client, mock_ai)
+    summary = (await db.get(Complaint, c.id)).summary
+    assert "Ayşe" not in summary and "Yılmaz" not in summary and phone not in summary
+    assert "[AD]" in summary and "[TELEFON]" in summary and "Yeşilköy" in summary
+
+
+async def test_gorevli_while_flow_waits_cancels_run_and_hands_off(client, db, assistant_queue, mock_client):
+    from app.models import FlowRun
+    from app.models.enums import FlowRunStatus
+    from app.seed.runner import seed_flows
+
+    await seed_flows(db, await make_user(db, UserRole.SUPER_ADMIN))
+    await db.commit()
+    phone = rand_phone()
+    await post_signed(client, wp.inbound_message(phone, text="Gönüllü olmak istiyorum!"))
+    member = (await db.execute(select(Member).where(Member.phone == phone))).scalar_one()
+    run = (await db.execute(select(FlowRun).where(FlowRun.member_id == member.id))).scalar_one()
+    assert run.status == FlowRunStatus.WAITING_INPUT
+    assert assistant_queue == []
+
+    before = len(mock_client.sent)
+    await post_signed(client, wp.inbound_message(phone, text="Görevli"))
+    assert mock_client.sent[before:] == []  # akış bu mesajı soruya cevap saymadı
+    await db.refresh(run)
+    assert run.status == FlowRunStatus.EXPIRED and run.context["_cancelled_by"] == "handoff:görevli"
+    assert len(assistant_queue) == 1  # görevliye aktarma asistanda yapılır
+    msg = (
+        (
+            await db.execute(
+                select(Message)
+                .where(Message.member_id == member.id, Message.direction == MessageDirection.INBOUND)
+                .order_by(Message.created_at.desc())
+            )
+        )
+        .scalars()
+        .first()
+    )
+    assert "handled_by_flow" not in msg.content
+
+
 async def test_off_topic_opens_no_complaint_and_links_conversation(db, bakirkoy, mock_client, mock_ai):
     m, conv = await _citizen(db, bakirkoy)
     await _inbound(db, m, conv, "Maç kaç kaç bitti?")
