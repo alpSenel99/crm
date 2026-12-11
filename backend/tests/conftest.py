@@ -119,7 +119,7 @@ async def client(sessionmaker_: async_sessionmaker[AsyncSession]) -> AsyncIterat
 
 # ------------------------------------------------------------------ yardımcılar
 REGIONS = {
-    "İstanbul": (34, ["Kadıköy", "Üsküdar"]),
+    "İstanbul": (34, ["Kadıköy", "Üsküdar", "Bakırköy"]),
     "Ankara": (6, ["Çankaya", "Keçiören"]),
 }
 

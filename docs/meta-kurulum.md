@@ -54,6 +54,10 @@ WHATSAPP_VERIFY_TOKEN=...
 WHATSAPP_APP_ID=...
 ```
 
+İsterseniz `WHATSAPP_DEFAULT_DISTRICT=İstanbul/Bakırköy` satırını da ekleyin. Bu numaraya ilk kez yazan
+(ya da bölgesi boş olan) kişiler o ilçeye atanır; böylece ilçe yöneticisi onları görür. İl ve ilçe adı
+panelde görünenle birebir aynı yazılmalıdır; eşleşmezse kişiler bölgesiz kalır ve arka uç logunda hata görünür.
+
 > ⚠️ Bu değerleri **hiçbir zaman** koda, GitHub'a, sohbete ya da ekran görüntüsüne koymayın.
 > `.env` dosyası `.gitignore` içindedir ve depoya gitmez.
 

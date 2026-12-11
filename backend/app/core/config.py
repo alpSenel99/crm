@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     whatsapp_graph_base_url: str = "https://graph.facebook.com"
     # Geliştirmede Meta testi için açılan cloudflared tünelinin metrik adresi (docker compose ayarlar)
     tunnel_metrics_url: str | None = None
+    # Bu numaraya yazan bölgesiz kişilerin düşeceği bölge, "İl/İlçe" biçiminde (örn. "İstanbul/Bakırköy"); boşsa kapalı
+    whatsapp_default_district: str | None = None
     whatsapp_http_timeout_sec: float = 15.0
     whatsapp_max_retries: int = 3
     # Mock modda bu son eke sahip numaralara gönderim "başarısız" simüle edilir (hata akışı testi için)
@@ -76,6 +78,7 @@ class Settings(BaseSettings):
         "whatsapp_app_secret",
         "whatsapp_verify_token",
         "whatsapp_app_id",
+        "whatsapp_default_district",
         "tunnel_metrics_url",
         "backup_status_file",
         "sentry_dsn",

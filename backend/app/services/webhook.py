@@ -12,7 +12,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import CampaignRecipient, Member, Message
+from app.core.config import get_settings
+from app.models import CampaignRecipient, District, Member, Message, Province
 from app.models.enums import (
     MembershipStatus,
     MessageDirection,
@@ -117,20 +118,46 @@ def _parse_inbound(m: dict[str, Any]) -> tuple[MessageType, dict[str, Any], str 
     return MessageType.SYSTEM, {"unsupported_type": mtype}, None, None
 
 
+async def resolve_default_region(db: AsyncSession) -> tuple[int | None, int | None]:
+    """WHATSAPP_DEFAULT_DISTRICT ("İl/İlçe") → (province_id, district_id). Ayar yok ya da eşleşmezse (None, None)."""
+    setting = get_settings().whatsapp_default_district
+    if not setting:
+        return None, None
+    province_name, _, district_name = (part.strip() for part in setting.partition("/"))
+    row = (
+        await db.execute(
+            select(Province.id, District.id)
+            .join(District, District.province_id == Province.id)
+            .where(Province.name == province_name, District.name == district_name)
+        )
+    ).first()
+    if row is None:
+        log.error("WHATSAPP_DEFAULT_DISTRICT=%r hiçbir il/ilçe ile eşleşmedi; yeni kişiler bölgesiz kalacak.", setting)
+        return None, None
+    return row[0], row[1]
+
+
 async def _find_or_create_member(db: AsyncSession, raw_phone: str, profile_name: str | None) -> Member:
     phone = normalize_phone(raw_phone) or raw_phone
     member = (await db.execute(select(Member).where(Member.phone == phone))).scalar_one_or_none()
     if member is None:
         name = (profile_name or "").strip() or "WhatsApp Kişisi"
+        province_id, district_id = await resolve_default_region(db)
         member = Member(
             full_name=name,
             search_key=search_key(name),
             phone=phone,
+            province_id=province_id,
+            district_id=district_id,
             membership_status=MembershipStatus.PROSPECT,
             opt_in_status=False,  # yazışma başlatmak pazarlama rızası değildir
         )
         db.add(member)
         await db.flush()
+    elif member.district_id is None and not member.is_deleted:
+        province_id, district_id = await resolve_default_region(db)
+        if district_id is not None:
+            member.province_id, member.district_id = province_id, district_id
     return member
 
 
