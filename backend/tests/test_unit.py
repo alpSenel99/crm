@@ -107,6 +107,7 @@ def test_seed_templates_file():
         "toplanti_sonrasi_tesekkur",
         "iletisim_tercihi_cikis",
         "ilce_etkinlikleri_carousel",
+        "sikayet_durumu",
     }
     davet = next(t for t in data if t["name"] == "ilce_toplanti_daveti")
     buttons = next(c for c in davet["components"] if c["type"] == "BUTTONS")["buttons"]

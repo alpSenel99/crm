@@ -335,7 +335,7 @@ async def _handoff(db: AsyncSession, client: WhatsAppClient, member: Member, con
             log.warning("Görevliye aktarma mesajı gönderilemedi (conv=%s): %s", conv.id, e)
     await _notify(
         db, conv, type_="handoff", title="Vatandaş görevli istiyor",
-        body=f"{member.full_name} bir görevliyle görüşmek istiyor.", link=f"/inbox/{conv.id}",
+        body=f"{member.full_name} bir görevliyle görüşmek istiyor.", link=f"/gelen-kutusu?k={conv.id}",
     )  # fmt: skip
 
 
@@ -453,7 +453,7 @@ async def _apply(
         complaint.review_reason = reason
         link, title = f"/sikayetler/{complaint.id}", "Şikâyet incelenmeli"
     else:
-        link, title = f"/inbox/{conv.id}", "Asistan cevabı onay bekliyor"
+        link, title = f"/gelen-kutusu?k={conv.id}", "Asistan cevabı onay bekliyor"
     body = reason + (f"\nTaslak cevap: {reply}" if reply else "")
     await _notify(db, conv, type_="complaint_review", title=title, body=body, link=link)
     return complaint

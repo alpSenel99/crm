@@ -27,6 +27,12 @@ export function Sidebar() {
     enabled: can("inbox:read"),
     refetchInterval: 20_000,
   });
+  const complaints = useQuery({
+    queryKey: ["complaints-summary"],
+    queryFn: () => unwrap(api.GET("/api/v1/complaints/summary")),
+    enabled: can("complaint:read"),
+    refetchInterval: 30_000,
+  });
   const unread = useQuery({
     queryKey: ["notifications-unread"],
     queryFn: () => unwrap(api.GET("/api/v1/notifications", { params: { query: { unread: true, limit: 100 } } })),
@@ -38,6 +44,7 @@ export function Sidebar() {
   const region = regionTitle(me);
   const counts: Record<string, number | undefined> = {
     "/gelen-kutusu": can("inbox:assign") ? summary.data?.unassigned : summary.data?.mine,
+    "/sikayetler": complaints.data?.needs_review,
   };
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 

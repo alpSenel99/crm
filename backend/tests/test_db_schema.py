@@ -116,7 +116,7 @@ async def test_seed_is_idempotent(db, monkeypatch):
     assert first.counts == second.counts
     assert first.counts["provinces"] == 81
     assert first.counts["districts"] == 973
-    assert first.counts["templates"] == 9
+    assert first.counts["templates"] == 10
     assert first.counts["flows"] == 4
     assert second.created_credentials == []  # ikinci çalıştırmada yeni kullanıcı yok
 

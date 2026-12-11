@@ -11,6 +11,7 @@ import {
   Megaphone,
   MessageCircle,
   MessageSquareDashed,
+  MessageSquareWarning,
   ScrollText,
   ShieldCheck,
   Upload,
@@ -27,6 +28,7 @@ export const NAV: { label: string; items: NavItem[] }[] = [
     items: [
       { href: "/", label: "Genel bakış", icon: BarChart3, perm: "report:read" },
       { href: "/gelen-kutusu", label: "Gelen kutusu", icon: Inbox, perm: "inbox:read" },
+      { href: "/sikayetler", label: "Şikâyetler", icon: MessageSquareWarning, perm: "complaint:read" },
       { href: "/gorevler", label: "Görevler ve başvurular", icon: ClipboardList, perm: "inbox:read" },
     ],
   },

@@ -208,7 +208,7 @@ async def test_off_topic_opens_no_complaint_and_links_conversation(db, bakirkoy,
     assert _bodies(mock_client, before) == []
     assert (await db.execute(select(Complaint).where(Complaint.member_id == m.id))).first() is None
     notes = await _notifications(db, bakirkoy["admin"])
-    assert [(n.type, n.link) for n in notes] == [("complaint_review", f"/inbox/{conv.id}")]
+    assert [(n.type, n.link) for n in notes] == [("complaint_review", f"/gelen-kutusu?k={conv.id}")]
 
 
 async def test_missing_info_question_is_sent_under_same_rule(db, bakirkoy, mock_client, mock_ai):
@@ -241,7 +241,7 @@ async def test_bot_inactive_or_gorevli_keyword_silences_assistant(db, bakirkoy, 
     assert _bodies(mock_client, before) == [HANDOFF_TEXT]
     assert mock_ai.calls == []
     notes = await _notifications(db, bakirkoy["admin"])
-    assert len(notes) == 1 and notes[0].link == f"/inbox/{conv2.id}"
+    assert len(notes) == 1 and notes[0].link == f"/gelen-kutusu?k={conv2.id}"
 
 
 # ------------------------------------------------------------------ hata yolları
@@ -513,4 +513,4 @@ async def test_question_opens_no_complaint(db, bakirkoy, mock_client, mock_ai):
     mock_ai.next_response = _resp(intent="question", confidence=0.3)
     assert await _run(db, conv2, mock_client, mock_ai) is None
     notes = await _notifications(db, bakirkoy["admin"])
-    assert [n.link for n in notes] == [f"/inbox/{conv2.id}"]
+    assert [n.link for n in notes] == [f"/gelen-kutusu?k={conv2.id}"]

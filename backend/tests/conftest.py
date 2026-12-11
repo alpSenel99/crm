@@ -215,3 +215,13 @@ def mock_ai():
     set_ai_provider(provider)
     yield provider
     set_ai_provider(None)
+
+
+@pytest.fixture(autouse=True)
+def mock_mailer():
+    from app.services.mailer import MockMailer, set_mailer
+
+    mailer = MockMailer()
+    set_mailer(mailer)
+    yield mailer
+    set_mailer(None)

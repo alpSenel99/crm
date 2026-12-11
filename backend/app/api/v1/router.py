@@ -5,6 +5,7 @@ from app.api.v1 import (
     auth,
     authorities,
     campaigns,
+    complaints,
     flows,
     inbox,
     media,
@@ -39,5 +40,6 @@ api_router.include_router(campaigns.router)
 api_router.include_router(flows.router)
 api_router.include_router(inbox.router)
 api_router.include_router(authorities.router)
+api_router.include_router(complaints.router)
 api_router.include_router(reports.router)
 api_router.include_router(system.router)

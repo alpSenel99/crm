@@ -1451,6 +1451,92 @@ export interface paths {
         patch: operations["update_authority_api_v1_authorities__authority_id__patch"];
         trace?: never;
     };
+    "/api/v1/complaints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Şikâyetler */
+        get: operations["list_complaints_api_v1_complaints_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/complaints/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** İnceleme bekleyen şikâyet sayısı */
+        get: operations["summary_api_v1_complaints_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/complaints/{complaint_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Şikâyet detayı ve kanıt dosyaları */
+        get: operations["get_complaint_api_v1_complaints__complaint_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Durum, kategori, mercii, atama güncelle */
+        patch: operations["update_complaint_api_v1_complaints__complaint_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/complaints/{complaint_id}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cevabı vatandaşa gönder */
+        post: operations["reply_api_v1_complaints__complaint_id__reply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/complaints/{complaint_id}/forward": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mercie e-postayla ilet */
+        post: operations["forward_api_v1_complaints__complaint_id__forward_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/overview": {
         parameters: {
             query?: never;
@@ -1860,6 +1946,167 @@ export interface components {
             /** Categories */
             categories: string[];
         };
+        /** ComplaintDetail */
+        ComplaintDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            status: components["schemas"]["ComplaintStatus"];
+            /** Category */
+            category: string | null;
+            /** Neighborhood */
+            neighborhood: string | null;
+            /** Summary */
+            summary: string;
+            urgency: components["schemas"]["Urgency"];
+            /** Needs Review */
+            needs_review: boolean;
+            /** Review Reason */
+            review_reason: string | null;
+            /** District Id */
+            district_id: number | null;
+            /** Assigned User Id */
+            assigned_user_id: string | null;
+            /** Authority Id */
+            authority_id: string | null;
+            member: components["schemas"]["ComplaintMember"];
+            /** Conversation Id */
+            conversation_id: string | null;
+            /** Location Text */
+            location_text: string | null;
+            /** Ai Confidence */
+            ai_confidence: number | null;
+            /** Draft Reply */
+            draft_reply: string | null;
+            /** Email Subject */
+            email_subject: string | null;
+            /** Email Body */
+            email_body: string | null;
+            /** Authority Name */
+            authority_name?: string | null;
+            /** Assigned User Name */
+            assigned_user_name?: string | null;
+            /** Forwarded At */
+            forwarded_at: string | null;
+            /** Resolved At */
+            resolved_at: string | null;
+            /** Service Window Open */
+            service_window_open: boolean;
+            /** Evidence */
+            evidence?: components["schemas"]["EvidenceOut"][];
+            /** Warning */
+            warning?: string | null;
+        };
+        /** ComplaintForwardIn */
+        ComplaintForwardIn: {
+            /**
+             * Authority Id
+             * Format: uuid
+             */
+            authority_id: string;
+            /** Subject */
+            subject: string;
+            /** Body */
+            body: string;
+            /**
+             * Include Identity
+             * @default false
+             */
+            include_identity: boolean;
+            /**
+             * Identity Consent Confirmed
+             * @default false
+             */
+            identity_consent_confirmed: boolean;
+        };
+        /** ComplaintMember */
+        ComplaintMember: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Full Name */
+            full_name: string;
+            /** Phone */
+            phone: string | null;
+        };
+        /**
+         * ComplaintOut
+         * @description Liste satırı.
+         */
+        ComplaintOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            status: components["schemas"]["ComplaintStatus"];
+            /** Category */
+            category: string | null;
+            /** Neighborhood */
+            neighborhood: string | null;
+            /** Summary */
+            summary: string;
+            urgency: components["schemas"]["Urgency"];
+            /** Needs Review */
+            needs_review: boolean;
+            /** Review Reason */
+            review_reason: string | null;
+            /** District Id */
+            district_id: number | null;
+            /** Assigned User Id */
+            assigned_user_id: string | null;
+            /** Authority Id */
+            authority_id: string | null;
+        };
+        /** ComplaintReplyIn */
+        ComplaintReplyIn: {
+            /** Text */
+            text: string;
+        };
+        /**
+         * ComplaintStatus
+         * @enum {string}
+         */
+        ComplaintStatus: "NEW" | "FORWARDED" | "REPLIED" | "RESOLVED" | "CLOSED";
+        /** ComplaintSummaryOut */
+        ComplaintSummaryOut: {
+            /** Needs Review */
+            needs_review: number;
+        };
+        /** ComplaintUpdate */
+        ComplaintUpdate: {
+            status?: components["schemas"]["ComplaintStatus"] | null;
+            /** Category */
+            category?: string | null;
+            /** Authority Id */
+            authority_id?: string | null;
+            /** Assigned User Id */
+            assigned_user_id?: string | null;
+        };
         /** ConfigItem */
         ConfigItem: {
             /** Key */
@@ -1970,6 +2217,20 @@ export interface components {
             starts_at: string;
             /** Location */
             location: string | null;
+        };
+        /** EvidenceOut */
+        EvidenceOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Original Filename */
+            original_filename: string;
+            /** Mime Type */
+            mime_type: string;
+            /** Size Bytes */
+            size_bytes: number;
         };
         /** FlowIn */
         FlowIn: {
@@ -2621,6 +2882,17 @@ export interface components {
             /** Offset */
             offset: number;
         };
+        /** Page[ComplaintOut] */
+        Page_ComplaintOut_: {
+            /** Items */
+            items: components["schemas"]["ComplaintOut"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
         /** Page[ConversationOut] */
         Page_ConversationOut_: {
             /** Items */
@@ -3180,6 +3452,11 @@ export interface components {
             /** Webhook Url */
             webhook_url?: string | null;
         };
+        /**
+         * Urgency
+         * @enum {string}
+         */
+        Urgency: "LOW" | "NORMAL" | "HIGH";
         /** UserCreate */
         UserCreate: {
             /**
@@ -6511,6 +6788,197 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuthorityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_complaints_api_v1_complaints_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["ComplaintStatus"] | null;
+                category?: string | null;
+                needs_review?: boolean | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ComplaintOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    summary_api_v1_complaints_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplaintSummaryOut"];
+                };
+            };
+        };
+    };
+    get_complaint_api_v1_complaints__complaint_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                complaint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplaintDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_complaint_api_v1_complaints__complaint_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                complaint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComplaintUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplaintDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reply_api_v1_complaints__complaint_id__reply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                complaint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComplaintReplyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplaintDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forward_api_v1_complaints__complaint_id__forward_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                complaint_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComplaintForwardIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComplaintDetail"];
                 };
             };
             /** @description Validation Error */

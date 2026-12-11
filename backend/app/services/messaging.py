@@ -19,8 +19,10 @@ from app.models.enums import (
     MessageDirection,
     MessageStatus,
     MessageType,
+    TemplateCategory,
     TemplateStatus,
 )
+from app.services import audit
 from app.services.template_vars import resolve_variables
 from app.whatsapp import payloads
 from app.whatsapp.client import WhatsAppClient
@@ -195,10 +197,21 @@ async def send_template(
     campaign_id: uuid.UUID | None = None,
     flow_run_id: uuid.UUID | None = None,
     sent_by_user_id: uuid.UUID | None = None,
+    transactional: bool = False,
+    actor: Any | None = None,
 ) -> Message:
+    """Şablon mesajı gönderir.
+
+    `transactional=True`: vatandaşın kendi başvurusuyla ilgili işlem bildirimi (ör. şikâyet durumu).
+    Yalnızca UTILITY şablonlarda opt-in kapısı atlanır; gönderim denetim kaydına
+    `reason="complaint_status"` ile yazılır.
+    """
     _require_phone(member)
+    if transactional:
+        if template.category != TemplateCategory.UTILITY:
+            raise WhatsAppError(f"'{template.name}' şablonu UTILITY kategorisinde değil; rıza kapısı atlanamaz.")
     # KVKK kapısı (savunma derinliği): rızası olmayan üyeye işletme başlatmalı mesaj gönderilmez.
-    if not member.opt_in_status:
+    elif not member.opt_in_status:
         raise ConsentRequiredError("Üyenin WhatsApp bilgilendirme rızası (opt-in) bulunmuyor.")
     if template.status != TemplateStatus.APPROVED:
         raise WhatsAppError(f"'{template.name}' şablonu onaylı değil (durum: {template.status.value}).")
@@ -212,7 +225,25 @@ async def send_template(
         "preview": payloads.render_template_preview(template_definition(template), resolved),
         "payload": payload["template"],
     }
-    return await _dispatch(
+    msg = await _dispatch(
         db, client, member, payload, msg_type=MessageType.TEMPLATE, content=content,
         campaign_id=campaign_id, flow_run_id=flow_run_id, sent_by_user_id=sent_by_user_id,
     )  # fmt: skip
+    if transactional:
+        await audit.log(
+            db,
+            actor=actor,
+            action="message.transactional_template",
+            entity_type="message",
+            entity_id=msg.id,
+            province_id=member.province_id,
+            district_id=member.district_id,
+            after={
+                "reason": "complaint_status",
+                "template": template.name,
+                "member_id": str(member.id),
+                "opt_in_status": member.opt_in_status,
+                "status": msg.status.value,
+            },
+        )
+    return msg

@@ -77,6 +77,16 @@ class Settings(BaseSettings):
     # Şikâyet asistanı: güvenli ve rutin cevapları kendisi gönderir; kapalıysa her cevap taslak olarak bekler
     assistant_auto_reply: bool = True
 
+    # E-posta (şikâyetin mercie iletilmesi): SMTP_HOST boşsa sahte posta kutusu kullanılır
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    smtp_from: str | None = None
+    # True: düz bağlantı + STARTTLS (587); False: doğrudan TLS (465)
+    smtp_starttls: bool = True
+    smtp_timeout_sec: float = 30.0
+
     seed_admin_email: str = "admin@example.org"
     seed_admin_password: str | None = None
     seed_demo_data: bool = True
@@ -95,6 +105,10 @@ class Settings(BaseSettings):
         "backup_status_file",
         "sentry_dsn",
         "anthropic_api_key",
+        "smtp_host",
+        "smtp_user",
+        "smtp_password",
+        "smtp_from",
         mode="before",
     )
     @classmethod

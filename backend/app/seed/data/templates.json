@@ -534,5 +534,38 @@
         ]
       }
     ]
+  },
+  {
+    "name": "sikayet_durumu",
+    "category": "UTILITY",
+    "kind": "TEXT",
+    "parameter_format": "NAMED",
+    "variable_mapping": {
+      "uye_adi": "member.full_name",
+      "konu": "static",
+      "durum": "static"
+    },
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Sayın {{uye_adi}}, \"{{konu}}\" konulu başvurunuzun durumu güncellendi: {{durum}}. Sorularınız için bu numaraya yazabilirsiniz.",
+        "example": {
+          "body_text_named_params": [
+            {
+              "param_name": "uye_adi",
+              "example": "Ayşe Yılmaz"
+            },
+            {
+              "param_name": "konu",
+              "example": "Temizlik ve çöp"
+            },
+            {
+              "param_name": "durum",
+              "example": "ilgili kuruma iletildi"
+            }
+          ]
+        }
+      }
+    ]
   }
 ]

@@ -165,7 +165,7 @@ function Body({ m, hideButtons }: { m: Msg; hideButtons?: boolean }) {
 }
 
 /** Gelen fotoğraf/video önizlemesi: dosya yetkili istekle blob olarak alınır, ayrılırken nesne URL'si bırakılır. */
-function InboundMedia({ kind, assetId, error }: { kind: string; assetId: string | null; error: string | null }) {
+export function InboundMedia({ kind, assetId, error }: { kind: string; assetId: string | null; error: string | null }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {

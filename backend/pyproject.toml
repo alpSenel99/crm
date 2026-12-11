@@ -27,6 +27,8 @@ dependencies = [
     "anthropic>=2.20",
     # Hata izleme; yalnızca SENTRY_DSN tanımlıysa yüklenir ve kullanılır
     "sentry-sdk>=2.18",
+    # Şikâyetin mercie e-postayla iletilmesi; yalnızca SMTP_HOST tanımlıysa kullanılır
+    "aiosmtplib>=3.0",
 ]
 
 [project.optional-dependencies]
