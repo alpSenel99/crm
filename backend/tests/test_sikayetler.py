@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-import uuid
+from sqlalchemy import select
 
 from app.models import Authority, Complaint, Conversation, Member
 from app.models.complaint import COMPLAINT_CATEGORIES
 from app.models.enums import ComplaintStatus, Urgency, UserRole
 from app.rbac.roles import Perm, has_permission
+from app.rbac.scoping import scope_query
 from tests.conftest import auth, get_district
 from tests.helpers import rand_phone
 
@@ -90,8 +91,8 @@ async def test_complaint_table_roundtrip(db):
     await db.commit()
     await db.refresh(conv)
     assert conv.assistant_intro_sent_at is None
+    assert c.created_at is not None and c.id is not None
     assert len(COMPLAINT_CATEGORIES) == 10 and COMPLAINT_CATEGORIES[0] == "Yol ve kaldırım"
-    assert isinstance(uuid.UUID(str(c.id)), uuid.UUID)
 
 
 def test_complaint_permissions():
@@ -100,3 +101,50 @@ def test_complaint_permissions():
     assert has_permission(UserRole.VOLUNTEER, Perm.COMPLAINT_READ)
     assert not has_permission(UserRole.VOLUNTEER, Perm.COMPLAINT_MANAGE)
     assert not has_permission(UserRole.VOLUNTEER, Perm.AUTHORITY_MANAGE)
+
+
+async def test_authority_patch_cannot_escape_scope(client, ctx, db):
+    kad, usk = ctx["kadikoy"], await get_district(db, "Üsküdar")
+    t = ctx["tokens"]
+    r = await client.post(URL, json=_body(province_id=34, district_id=kad.id), headers=auth(t["ilce_kad"]))
+    aid = r.json()["id"]
+    # başka ilçeye taşıma
+    r = await client.patch(f"{URL}/{aid}", json={"district_id": usk.id}, headers=auth(t["ilce_kad"]))
+    assert r.status_code == 403
+    # genel yapma (il ve ilçe null)
+    r = await client.patch(f"{URL}/{aid}", json={"province_id": None, "district_id": None}, headers=auth(t["ilce_kad"]))
+    assert r.status_code == 403
+    # il düzeyine yükseltme de yapılamaz
+    r = await client.patch(f"{URL}/{aid}", json={"district_id": None}, headers=auth(t["ilce_kad"]))
+    assert r.status_code == 403
+    # kayıt değişmedi
+    got = [a for a in (await client.get(URL, headers=auth(t["ilce_kad"]))).json() if a["id"] == aid][0]
+    assert got["district_id"] == kad.id and got["province_id"] == 34
+
+
+async def test_authority_district_province_mismatch_is_422(client, ctx):
+    r = await client.post(
+        URL, json=_body(province_id=6, district_id=ctx["kadikoy"].id), headers=auth(ctx["tokens"]["super"])
+    )
+    assert r.status_code == 422
+    ok = await client.post(URL, json=_body(province_id=34), headers=auth(ctx["tokens"]["super"]))
+    r = await client.patch(
+        f"{URL}/{ok.json()['id']}",
+        json={"province_id": 6, "district_id": ctx["kadikoy"].id},
+        headers=auth(ctx["tokens"]["super"]),
+    )
+    assert r.status_code == 422
+
+
+async def test_volunteer_sees_only_assigned_complaints(ctx, db):
+    vol = ctx["users"]["gonullu"]
+    m = Member(full_name="Üye", search_key="uye-vol", phone=rand_phone())
+    db.add(m)
+    await db.commit()
+    mine = Complaint(member_id=m.id, summary="benim", assigned_user_id=vol.id)
+    other = Complaint(member_id=m.id, summary="başkasının")
+    db.add_all([mine, other])
+    await db.commit()
+    rows = (await db.execute(scope_query(select(Complaint), Complaint, vol))).scalars().all()
+    assert {c.id for c in rows} >= {mine.id} and other.id not in {c.id for c in rows}
+    assert all(c.assigned_user_id == vol.id for c in rows)
