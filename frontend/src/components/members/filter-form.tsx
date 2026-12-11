@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Checkbox, Field, Input, Select } from "@/components/ui/field";
 import { api, type Schemas, unwrap } from "@/lib/api";
-import { useFacets } from "@/lib/hooks";
+import { useFacets, useNeighborhoods } from "@/lib/hooks";
 import { MEMBERSHIP } from "@/lib/labels";
 import { fmtDate } from "@/lib/utils";
 import { RegionSelect } from "./region-select";
@@ -26,6 +26,7 @@ export function MemberFilterForm({
   compact?: boolean;
 }) {
   const facets = useFacets();
+  const neighborhoods = useNeighborhoods(value.district_ids?.[0]);
   const events = useQuery({
     queryKey: ["events"],
     queryFn: () => unwrap(api.GET("/api/v1/events", { params: { query: { upcoming: false } } })),
@@ -45,8 +46,13 @@ export function MemberFilterForm({
         idPrefix="f-region"
         provinceId={value.province_ids?.[0] ?? null}
         districtId={value.district_ids?.[0] ?? null}
-        onChange={(p, d) => set({ province_ids: p ? [p] : [], district_ids: d ? [d] : [] })}
+        onChange={(p, d) => set({ province_ids: p ? [p] : [], district_ids: d ? [d] : [], neighborhoods_any: [] })}
       />
+      {neighborhoods.data?.length ? (
+        <Field label="Mahalle" htmlFor="f-nb">
+          <TagInput id="f-nb" value={value.neighborhoods_any ?? []} onChange={(v) => set({ neighborhoods_any: v })} suggestions={neighborhoods.data} placeholder="Mahalle seçin" />
+        </Field>
+      ) : null}
       <Field label="WhatsApp rızası" htmlFor="f-optin">
         <Select
           id="f-optin"

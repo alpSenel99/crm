@@ -118,6 +118,7 @@ export function MemberDetailPage() {
               <Item label="Üyelik durumu">{MEMBERSHIP[m.membership_status] ?? m.membership_status}</Item>
               <Item label="Üye numarası">{m.membership_no ?? "–"}</Item>
               <Item label="Üyelik tarihi">{fmtDate(m.membership_date)}</Item>
+              <Item label="Mahalle">{m.neighborhood ?? "–"}</Item>
               <Item label="Teşkilat görevi">{m.role_title ?? "–"}</Item>
               <Item label="İlgi alanları">{m.interests.length ? m.interests.join(", ") : "–"}</Item>
               <Item label="Kayıt tarihi">{fmtDate(m.created_at)}</Item>

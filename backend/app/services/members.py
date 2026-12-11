@@ -18,11 +18,13 @@ from app.models import (
     InternalNote,
     Member,
     Message,
+    Province,
     User,
     VolunteerApplication,
 )
 from app.models.enums import ConsentAction, UserRole
 from app.rbac.scoping import region_contains, scope_query
+from app.services.regions_data import neighborhoods_for
 
 ANONYMOUS_NAME = "Anonim Üye"
 
@@ -62,6 +64,17 @@ async def resolve_member_region(
     return province_id, district_id
 
 
+async def validate_neighborhood(db: AsyncSession, district_id: int | None, neighborhood: str | None) -> None:
+    """İlçenin mahalle listesi tanımlıysa değer listede olmalı; liste yoksa serbest metin kabul edilir."""
+    if not neighborhood or district_id is None:
+        return
+    district = await db.get(District, district_id)
+    province = await db.get(Province, district.province_id) if district else None
+    names = neighborhoods_for(province.name, district.name) if district and province else None
+    if names is not None and neighborhood not in names:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Mahalle bu ilçenin listesinde yok.")
+
+
 def set_consent(
     db: AsyncSession,
     member: Member,
@@ -97,6 +110,7 @@ def member_snapshot(m: Member) -> dict[str, Any]:
         "phone": m.phone,
         "province_id": m.province_id,
         "district_id": m.district_id,
+        "neighborhood": m.neighborhood,
         "membership_status": m.membership_status.value if m.membership_status else None,
         "membership_no": m.membership_no,
         "role_title": m.role_title,
@@ -175,6 +189,7 @@ async def anonymize(db: AsyncSession, member: Member) -> None:
     member.membership_no = None
     member.membership_date = None
     member.role_title = None
+    member.neighborhood = None
     member.interests = []
     member.tags = []
     member.opt_in_status = False

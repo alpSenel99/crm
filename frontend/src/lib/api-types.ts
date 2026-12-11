@@ -245,6 +245,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/regions/districts/{district_id}/neighborhoods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** İlçenin mahalleleri (liste tanımlı değilse boş) */
+        get: operations["list_neighborhoods_api_v1_regions_districts__district_id__neighborhoods_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit-logs": {
         parameters: {
             query?: never;
@@ -2140,6 +2157,8 @@ export interface components {
             province_id?: number | null;
             /** District Id */
             district_id?: number | null;
+            /** Neighborhood */
+            neighborhood?: string | null;
             /** @default ACTIVE */
             membership_status: components["schemas"]["MembershipStatus"];
             /** Membership No */
@@ -2184,6 +2203,11 @@ export interface components {
             province_ids?: number[];
             /** District Ids */
             district_ids?: number[];
+            /**
+             * Neighborhoods Any
+             * @description Bu mahallelerden biri
+             */
+            neighborhoods_any?: string[];
             /**
              * Tags Any
              * @description Bu etiketlerden en az biri
@@ -2235,6 +2259,8 @@ export interface components {
             province_name?: string | null;
             /** District Name */
             district_name?: string | null;
+            /** Neighborhood */
+            neighborhood?: string | null;
             membership_status: components["schemas"]["MembershipStatus"];
             /** Membership No */
             membership_no: string | null;
@@ -2281,6 +2307,8 @@ export interface components {
             province_id?: number | null;
             /** District Id */
             district_id?: number | null;
+            /** Neighborhood */
+            neighborhood?: string | null;
             membership_status?: components["schemas"]["MembershipStatus"] | null;
             /** Membership No */
             membership_no?: string | null;
@@ -3659,6 +3687,37 @@ export interface operations {
             };
         };
     };
+    list_neighborhoods_api_v1_regions_districts__district_id__neighborhoods_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                district_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_audit_logs_api_v1_audit_logs_get: {
         parameters: {
             query?: {
@@ -4275,6 +4334,8 @@ export interface operations {
                 q?: string | null;
                 province_ids?: number[];
                 district_ids?: number[];
+                /** @description Bu mahallelerden biri */
+                neighborhoods_any?: string[];
                 /** @description Bu etiketlerden en az biri */
                 tags_any?: string[];
                 /** @description Bu etiketlerin hepsi */
@@ -4471,6 +4532,8 @@ export interface operations {
                 q?: string | null;
                 province_ids?: number[];
                 district_ids?: number[];
+                /** @description Bu mahallelerden biri */
+                neighborhoods_any?: string[];
                 /** @description Bu etiketlerden en az biri */
                 tags_any?: string[];
                 /** @description Bu etiketlerin hepsi */

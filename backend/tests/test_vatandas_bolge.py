@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app.core.config import get_settings
 from app.models import Conversation, Member
 from app.whatsapp import webhook_payloads as wp
-from tests.conftest import get_district
+from tests.conftest import auth, get_district
 from tests.helpers import post_signed, rand_phone
 
 
@@ -67,3 +67,57 @@ async def test_unknown_default_district_does_not_break_webhook(client, db, monke
     member = await _member(db, phone)
     assert member.district_id is None and member.province_id is None
     assert any(rec.levelno == logging.ERROR and "WHATSAPP_DEFAULT_DISTRICT" in rec.getMessage() for rec in records)
+
+
+# ------------------------------------------------------------------ mahalle alanı
+async def test_neighborhood_list_endpoint(client, ctx, db):
+    bakirkoy = await get_district(db, "Bakırköy")
+    r = await client.get(f"/api/v1/regions/districts/{bakirkoy.id}/neighborhoods", headers=auth(ctx["tokens"]["super"]))
+    assert r.status_code == 200 and "Yeşilköy" in r.json() and len(r.json()) == 15
+    # listesi tanımlı olmayan ilçe: boş liste
+    r = await client.get(
+        f"/api/v1/regions/districts/{ctx['kadikoy'].id}/neighborhoods", headers=auth(ctx["tokens"]["super"])
+    )
+    assert r.status_code == 200 and r.json() == []
+
+
+async def test_member_neighborhood_validated_and_filterable(client, ctx, db):
+    h = auth(ctx["tokens"]["super"])
+    bakirkoy = await get_district(db, "Bakırköy")
+
+    def body(district_id, neighborhood):
+        return {
+            "full_name": "Mahalle Üyesi",
+            "phone": rand_phone(),
+            "province_id": 34,
+            "district_id": district_id,
+            "neighborhood": neighborhood,
+        }
+
+    r = await client.post("/api/v1/members", json=body(bakirkoy.id, "Yeşilköy"), headers=h)
+    assert r.status_code == 201 and r.json()["neighborhood"] == "Yeşilköy"
+    first_id = r.json()["id"]
+
+    r = await client.post("/api/v1/members", json=body(bakirkoy.id, "Moda"), headers=h)
+    assert r.status_code == 422 and r.json()["detail"] == "Mahalle bu ilçenin listesinde yok."
+
+    r = await client.post("/api/v1/members", json=body(ctx["kadikoy"].id, "Moda"), headers=h)
+    assert r.status_code == 201 and r.json()["neighborhood"] == "Moda"
+    kadikoy_id = r.json()["id"]
+
+    # boş metin -> None
+    r = await client.post("/api/v1/members", json=body(bakirkoy.id, "  "), headers=h)
+    assert r.status_code == 201 and r.json()["neighborhood"] is None
+
+    # güncelleme de doğrulanır
+    r = await client.patch(f"/api/v1/members/{first_id}", json={"neighborhood": "Moda"}, headers=h)
+    assert r.status_code == 422
+    r = await client.patch(f"/api/v1/members/{first_id}", json={"neighborhood": "Basınköy"}, headers=h)
+    assert r.status_code == 200 and r.json()["neighborhood"] == "Basınköy"
+    r = await client.patch(f"/api/v1/members/{first_id}", json={"neighborhood": "Yeşilköy"}, headers=h)
+    assert r.status_code == 200
+
+    r = await client.post("/api/v1/segments/preview", json={"neighborhoods_any": ["Yeşilköy"]}, headers=h)
+    assert r.status_code == 200
+    ids = {m["id"] for m in r.json()["sample"]}
+    assert ids == {first_id} and r.json()["total"] == 1 and kadikoy_id not in ids

@@ -33,6 +33,8 @@ def apply_filter(stmt: Select[Any], f: MemberFilter) -> Select[Any]:
         conds.append(Member.province_id.in_(f.province_ids))
     if f.district_ids:
         conds.append(Member.district_id.in_(f.district_ids))
+    if f.neighborhoods_any:
+        conds.append(Member.neighborhood.in_(f.neighborhoods_any))
     if f.tags_any:
         conds.append(Member.tags.overlap(f.tags_any))
     if f.tags_all:

@@ -27,6 +27,20 @@ export function useDistricts(provinceId: number | null | undefined) {
   });
 }
 
+export function useNeighborhoods(districtId: number | null | undefined) {
+  return useQuery({
+    queryKey: ["neighborhoods", districtId],
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/v1/regions/districts/{district_id}/neighborhoods", {
+          params: { path: { district_id: districtId as number } },
+        }),
+      ),
+    enabled: !!districtId,
+    staleTime: Infinity,
+  });
+}
+
 export function useFacets() {
   return useQuery({
     queryKey: ["member-facets"],

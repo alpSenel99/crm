@@ -27,6 +27,7 @@ class MemberFilter(BaseModel):
     q: str | None = Field(default=None, max_length=100, description="Ad veya telefon içinde arama")
     province_ids: list[int] = Field(default_factory=list)
     district_ids: list[int] = Field(default_factory=list)
+    neighborhoods_any: list[str] = Field(default_factory=list, description="Bu mahallelerden biri")
     tags_any: list[str] = Field(default_factory=list, description="Bu etiketlerden en az biri")
     tags_all: list[str] = Field(default_factory=list, description="Bu etiketlerin hepsi")
     tags_none: list[str] = Field(default_factory=list, description="Bu etiketlerden hiçbiri")
@@ -39,7 +40,7 @@ class MemberFilter(BaseModel):
     membership_date_from: date | None = None
     membership_date_to: date | None = None
 
-    @field_validator("tags_any", "tags_all", "tags_none", "interests_any", "role_titles")
+    @field_validator("tags_any", "tags_all", "tags_none", "interests_any", "role_titles", "neighborhoods_any")
     @classmethod
     def _strip(cls, v: list[str]) -> list[str]:
         return _clean_list(v)
@@ -54,6 +55,7 @@ class MemberOut(BaseModel):
     district_id: int | None
     province_name: str | None = None
     district_name: str | None = None
+    neighborhood: str | None = None
     membership_status: MembershipStatus
     membership_no: str | None
     membership_date: date | None
@@ -83,6 +85,7 @@ class MemberCreate(BaseModel):
     phone: str = Field(min_length=7, max_length=30)
     province_id: int | None = None
     district_id: int | None = None
+    neighborhood: str | None = Field(default=None, max_length=100)
     membership_status: MembershipStatus = MembershipStatus.ACTIVE
     membership_no: str | None = Field(default=None, max_length=50)
     membership_date: date | None = None
@@ -100,12 +103,18 @@ class MemberCreate(BaseModel):
     def _lists(cls, v: list[str]) -> list[str]:
         return _clean_list(v)
 
+    @field_validator("neighborhood")
+    @classmethod
+    def _neighborhood(cls, v: str | None) -> str | None:
+        return (v or "").strip() or None
+
 
 class MemberUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=200)
     phone: str | None = Field(default=None, min_length=7, max_length=30)
     province_id: int | None = None
     district_id: int | None = None
+    neighborhood: str | None = Field(default=None, max_length=100)
     membership_status: MembershipStatus | None = None
     membership_no: str | None = Field(default=None, max_length=50)
     membership_date: date | None = None
@@ -118,6 +127,11 @@ class MemberUpdate(BaseModel):
     @classmethod
     def _lists(cls, v: list[str] | None) -> list[str] | None:
         return None if v is None else _clean_list(v)
+
+    @field_validator("neighborhood")
+    @classmethod
+    def _neighborhood(cls, v: str | None) -> str | None:
+        return (v or "").strip() or None
 
 
 class ConsentChange(BaseModel):

@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 
 from app.api.deps import DB, CurrentUser
 from app.models import District, Province
 from app.rbac.scoping import scope_query
 from app.schemas.common import DistrictOut, ProvinceOut
+from app.services.regions_data import neighborhoods_for
 from app.utils.turkish import tr_sort_key
 
 router = APIRouter(prefix="/regions", tags=["Bölgeler"])
@@ -31,3 +32,17 @@ async def list_districts(province_id: int, db: DB, user: CurrentUser):
 
 
 _tr_sort_key = tr_sort_key  # geriye dönük ad
+
+
+@router.get(
+    "/districts/{district_id}/neighborhoods",
+    response_model=list[str],
+    summary="İlçenin mahalleleri (liste tanımlı değilse boş)",
+)
+async def list_neighborhoods(district_id: int, db: DB, user: CurrentUser):
+    stmt = scope_query(select(District).where(District.id == district_id), District, user)
+    district = (await db.execute(stmt)).scalar_one_or_none()
+    if district is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="İlçe bulunamadı.")
+    province = await db.get(Province, district.province_id)
+    return neighborhoods_for(province.name, district.name) or []

@@ -6,7 +6,7 @@ import { DialogFooter } from "@/components/ui/dialog";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/field";
 import { ErrorNote } from "@/components/ui/page";
 import type { Schemas } from "@/lib/api";
-import { useFacets, useRegionLock } from "@/lib/hooks";
+import { useFacets, useNeighborhoods, useRegionLock } from "@/lib/hooks";
 import { MEMBERSHIP } from "@/lib/labels";
 import { RegionSelect } from "./region-select";
 import { TagInput } from "./tag-input";
@@ -17,6 +17,7 @@ export type MemberFormValues = {
   phone: string;
   province_id: number | null;
   district_id: number | null;
+  neighborhood: string;
   membership_status: Schemas["MembershipStatus"];
   membership_no: string;
   membership_date: string;
@@ -48,6 +49,7 @@ export function MemberForm({
     phone: initial?.phone ?? "",
     province_id: initial?.province_id ?? lock.provinceId,
     district_id: initial?.district_id ?? lock.districtId,
+    neighborhood: initial?.neighborhood ?? "",
     membership_status: initial?.membership_status ?? "ACTIVE",
     membership_no: initial?.membership_no ?? "",
     membership_date: initial?.membership_date ?? "",
@@ -57,6 +59,7 @@ export function MemberForm({
     opt_in_status: false,
     consent_note: "",
   });
+  const neighborhoods = useNeighborhoods(v.district_id);
   const set = (p: Partial<MemberFormValues>) => setV((s) => ({ ...s, ...p }));
   const creating = !initial;
 
@@ -80,9 +83,25 @@ export function MemberForm({
         idPrefix="m-region"
         provinceId={v.province_id}
         districtId={v.district_id}
-        onChange={(p, d) => set({ province_id: p, district_id: d })}
+        onChange={(p, d) => set({ province_id: p, district_id: d, neighborhood: d === v.district_id ? v.neighborhood : "" })}
         emptyLabel="Seçilmedi"
       />
+      {v.district_id ? (
+        <Field label="Mahalle" htmlFor="m-neighborhood">
+          {neighborhoods.data?.length ? (
+            <Select id="m-neighborhood" value={v.neighborhood} onChange={(e) => set({ neighborhood: e.target.value })}>
+              <option value="">Seçilmedi</option>
+              {neighborhoods.data.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </Select>
+          ) : (
+            <Input id="m-neighborhood" value={v.neighborhood} onChange={(e) => set({ neighborhood: e.target.value })} />
+          )}
+        </Field>
+      ) : null}
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Üyelik durumu" htmlFor="m-status">
           <Select
@@ -154,6 +173,7 @@ export function toCreateBody(v: MemberFormValues): Schemas["MemberCreate"] {
     phone: v.phone.trim(),
     province_id: v.province_id,
     district_id: v.district_id,
+    neighborhood: v.neighborhood.trim() || null,
     membership_status: v.membership_status,
     membership_no: v.membership_no || null,
     membership_date: v.membership_date || null,
@@ -167,7 +187,7 @@ export function toCreateBody(v: MemberFormValues): Schemas["MemberCreate"] {
 }
 
 export function toUpdateBody(v: MemberFormValues): Schemas["MemberUpdate"] {
-  const { full_name, phone, province_id, district_id, membership_status, membership_no, membership_date, role_title, interests, tags, language } =
+  const { full_name, phone, province_id, district_id, neighborhood, membership_status, membership_no, membership_date, role_title, interests, tags, language } =
     toCreateBody(v);
-  return { full_name, phone, province_id, district_id, membership_status, membership_no, membership_date, role_title, interests, tags, language };
+  return { full_name, phone, province_id, district_id, neighborhood, membership_status, membership_no, membership_date, role_title, interests, tags, language };
 }

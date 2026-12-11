@@ -52,6 +52,7 @@ class Member(UUIDPk, Timestamps, Base):
     phone: Mapped[str | None] = mapped_column(Text)
     province_id: Mapped[int | None] = mapped_column(SmallInteger, ForeignKey("provinces.id", ondelete="RESTRICT"))
     district_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("districts.id", ondelete="RESTRICT"))
+    neighborhood: Mapped[str | None] = mapped_column(Text, index=True)
     membership_status: Mapped[MembershipStatus] = mapped_column(
         pg_enum(MembershipStatus, "membership_status"),
         default=MembershipStatus.ACTIVE,

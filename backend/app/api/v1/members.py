@@ -24,6 +24,7 @@ from app.services.members import (
     member_snapshot,
     resolve_member_region,
     set_consent,
+    validate_neighborhood,
 )
 from app.services.segments import count_query, member_query
 from app.utils.phone import normalize_phone
@@ -105,12 +106,14 @@ async def create_member(body: MemberCreate, db: DB, user: Writer, meta: Meta):
             status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Rıza işaretlendiyse rızanın nasıl alındığı yazılmalıdır."
         )
     province_id, district_id = await resolve_member_region(db, user, body.province_id, body.district_id)
+    await validate_neighborhood(db, district_id, body.neighborhood)
     member = Member(
         full_name=body.full_name.strip(),
         search_key=search_key(body.full_name),
         phone=phone,
         province_id=province_id,
         district_id=district_id,
+        neighborhood=body.neighborhood,
         membership_status=body.membership_status,
         membership_no=body.membership_no or None,
         membership_date=body.membership_date,
@@ -172,6 +175,10 @@ async def update_member(member_id: uuid.UUID, body: MemberUpdate, db: DB, user: 
             db, user, data.get("province_id", member.province_id), data.get("district_id", member.district_id)
         )
         member.province_id, member.district_id = province_id, district_id
+    if "province_id" in data or "district_id" in data or "neighborhood" in data:
+        if "neighborhood" in data:
+            member.neighborhood = data["neighborhood"]
+        await validate_neighborhood(db, member.district_id, member.neighborhood)
     if "phone" in data and data["phone"] is not None:
         member.phone = _normalize_or_422(data["phone"])
     if data.get("full_name"):

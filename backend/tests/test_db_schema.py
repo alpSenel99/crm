@@ -16,7 +16,7 @@ from tests.conftest import get_district
 async def test_migration_at_head(db):
     # migrated_db fixture'ı base → head → base → head döngüsünü zaten çalıştırdı
     version = (await db.execute(text("SELECT version_num FROM alembic_version"))).scalar_one()
-    assert version == "0003"
+    assert version == "0004"
 
 
 async def test_expected_tables_exist(db):
