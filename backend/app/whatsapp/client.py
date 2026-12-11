@@ -36,6 +36,8 @@ class WhatsAppClient(Protocol):
 
     async def upload_media(self, data: bytes, mime_type: str, filename: str) -> str: ...
 
+    async def download_media(self, media_id: str) -> tuple[bytes, str]: ...
+
     async def upload_template_example(self, data: bytes, mime_type: str, filename: str) -> str: ...
 
     async def submit_template(self, template: dict[str, Any]) -> dict[str, Any]: ...
@@ -99,6 +101,23 @@ class CloudApiClient:
         )
         return res["id"]
 
+    async def download_media(self, media_id: str) -> tuple[bytes, str]:
+        """Gelen medya: önce Graph'tan imzalı indirme adresi alınır, sonra dosya yetki başlığıyla indirilir.
+
+        İmzalı adres ve erişim anahtarı loglara yazılmaz.
+        """
+        meta = await self._request("GET", f"{self.base}/{media_id}")
+        url = meta.get("url")
+        if not url:
+            raise WhatsAppApiError("Medya adresi alınamadı.", status_code=404)
+        try:
+            resp = await self._http.get(url, headers=self._auth)
+        except httpx.TransportError as e:
+            raise WhatsAppApiError(f"Ağ hatası: {type(e).__name__}", status_code=503) from e
+        if not resp.is_success:
+            raise _parse_error(resp)
+        return resp.content, meta.get("mime_type") or resp.headers.get("content-type", "")
+
     async def upload_template_example(self, data: bytes, mime_type: str, filename: str) -> str:
         """Şablon onayı için örnek medya: Resumable Upload API → header_handle."""
         if not self.s.whatsapp_app_id:
@@ -141,6 +160,7 @@ class MockClient:
     def __init__(self, settings: Settings) -> None:
         self.s = settings
         self.sent: list[dict[str, Any]] = []  # testlerde incelemek için
+        self.media: dict[str, tuple[bytes, str]] = {}  # media_id → (veri, mime_type); gelen medya simülasyonu
 
     async def send_message(self, payload: dict[str, Any]) -> SendResult:
         to = str(payload.get("to", ""))
@@ -163,6 +183,11 @@ class MockClient:
 
     async def upload_media(self, data: bytes, mime_type: str, filename: str) -> str:
         return f"mock-media-{uuid.uuid4().hex[:16]}"
+
+    async def download_media(self, media_id: str) -> tuple[bytes, str]:
+        if media_id not in self.media:
+            raise WhatsAppApiError("Medya bulunamadı (mock).", code=100, status_code=404)
+        return self.media[media_id]
 
     async def upload_template_example(self, data: bytes, mime_type: str, filename: str) -> str:
         return f"mock-handle-{uuid.uuid4().hex[:16]}"

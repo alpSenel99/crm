@@ -121,3 +121,19 @@ async def test_member_neighborhood_validated_and_filterable(client, ctx, db):
     assert r.status_code == 200
     ids = {m["id"] for m in r.json()["sample"]}
     assert ids == {first_id} and r.json()["total"] == 1 and kadikoy_id not in ids
+
+
+async def test_default_region_also_fills_existing_open_conversation(client, db, monkeypatch):
+    phone = rand_phone()
+    await post_signed(client, wp.inbound_message(phone, text="Merhaba"))  # ayarsız: üye ve konuşma bölgesiz
+    member = await _member(db, phone)
+    member_id = member.id
+    conv = (await db.execute(select(Conversation).where(Conversation.member_id == member_id))).scalar_one()
+    assert member.district_id is None and conv.district_id is None
+
+    monkeypatch.setattr(get_settings(), "whatsapp_default_district", "İstanbul/Bakırköy")
+    await post_signed(client, wp.inbound_message(phone, text="Tekrar"))
+    db.expire_all()
+    bakirkoy = await get_district(db, "Bakırköy")
+    conv = (await db.execute(select(Conversation).where(Conversation.member_id == member_id))).scalar_one()
+    assert (conv.province_id, conv.district_id) == (34, bakirkoy.id)

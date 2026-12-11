@@ -13,8 +13,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.models import CampaignRecipient, District, Member, Message, Province
+from app.models import CampaignRecipient, Conversation, District, Member, Message, Province
 from app.models.enums import (
+    ConversationStatus,
     MembershipStatus,
     MessageDirection,
     MessageStatus,
@@ -68,6 +69,7 @@ class ProcessSummary:
     statuses: int = 0
     unknown_statuses: int = 0
     events: list[InboundEvent] = field(default_factory=list)
+    media_message_ids: list[uuid.UUID] = field(default_factory=list)
 
 
 InboundHook = Callable[[AsyncSession, InboundEvent], Awaitable[None]]
@@ -158,6 +160,22 @@ async def _find_or_create_member(db: AsyncSession, raw_phone: str, profile_name:
         province_id, district_id = await resolve_default_region(db)
         if district_id is not None:
             member.province_id, member.district_id = province_id, district_id
+            # Açık konuşma bölgesiz kalmasın (aksi halde ilçe sorumluları göremez)
+            open_convs = (
+                (
+                    await db.execute(
+                        select(Conversation).where(
+                            Conversation.member_id == member.id,
+                            Conversation.status != ConversationStatus.RESOLVED,
+                            Conversation.district_id.is_(None),
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            for c in open_convs:
+                c.province_id, c.district_id = province_id, district_id
     return member
 
 
@@ -220,6 +238,8 @@ async def handle_inbound(
     )
     summary.messages += 1
     summary.events.append(event)
+    if mtype in (MessageType.IMAGE, MessageType.VIDEO) and content.get("media_id"):
+        summary.media_message_ids.append(msg.id)
     for hook in _inbound_hooks:
         await hook(db, event)
 

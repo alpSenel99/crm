@@ -35,11 +35,14 @@ def new_wamid() -> str:
 def inbound_message(
     phone: str,
     *,
-    kind: Literal["text", "button_reply", "list_reply", "template_button"] = "text",
+    kind: Literal["text", "button_reply", "list_reply", "template_button", "image", "video"] = "text",
     text: str | None = None,
     reply_id: str | None = None,
     reply_title: str | None = None,
     context_wamid: str | None = None,
+    media_id: str | None = None,
+    mime_type: str | None = None,
+    caption: str | None = None,
     profile_name: str = "Simülasyon Kullanıcısı",
     wamid: str | None = None,
     timestamp: int | None = None,
@@ -64,6 +67,14 @@ def inbound_message(
     elif kind == "template_button":
         # Şablondaki hızlı yanıt butonuna tıklama: Meta "button" tipinde gönderir
         msg |= {"type": "button", "button": {"payload": reply_id or reply_title, "text": reply_title}}
+    elif kind in ("image", "video"):
+        media: dict[str, Any] = {
+            "id": media_id or f"sim-media-{uuid.uuid4().hex[:12]}",
+            "mime_type": mime_type or ("image/jpeg" if kind == "image" else "video/mp4"),
+        }
+        if caption:
+            media["caption"] = caption
+        msg |= {"type": kind, kind: media}
     if context_wamid:
         msg["context"] = {"from": "908500000000", "id": context_wamid}
     return _envelope({"contacts": [{"profile": {"name": profile_name}, "wa_id": phone}], "messages": [msg]})

@@ -86,6 +86,7 @@ async def store_media(
     *,
     created_by: uuid.UUID | None,
     for_template_example: bool = True,
+    upload_to_meta: bool = True,
 ) -> tuple[MediaAsset, MediaInfo]:
     info = inspect_media(data)
     digest = hashlib.sha256(data).hexdigest()
@@ -112,11 +113,12 @@ async def store_media(
         storage_path=str(rel).replace("\\", "/"),
         created_by=created_by,
     )
-    try:
-        asset.meta_media_id = await client.upload_media(data, info.mime_type, safe_name)
-        asset.meta_media_uploaded_at = now
-    except WhatsAppApiError as e:
-        info.warnings.append(f"Meta'ya yükleme başarısız, daha sonra tekrar denenebilir: {e}")
+    if upload_to_meta:
+        try:
+            asset.meta_media_id = await client.upload_media(data, info.mime_type, safe_name)
+            asset.meta_media_uploaded_at = now
+        except WhatsAppApiError as e:
+            info.warnings.append(f"Meta'ya yükleme başarısız, daha sonra tekrar denenebilir: {e}")
     if for_template_example:
         try:
             asset.meta_header_handle = await client.upload_template_example(data, info.mime_type, safe_name)

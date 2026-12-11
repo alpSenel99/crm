@@ -1,7 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Check, CheckCheck, CircleAlert, Clock, ImageIcon, List, Reply, Video } from "lucide-react";
-import type { Schemas } from "@/lib/api";
+import { fetchBlobUrl, type Schemas } from "@/lib/api";
 import { MSG_STATUS } from "@/lib/labels";
 import { cn, fmtTime } from "@/lib/utils";
 
@@ -153,14 +154,67 @@ function Body({ m, hideButtons }: { m: Msg; hideButtons?: boolean }) {
     case "image":
     case "video":
       return (
-        <span className="flex items-center gap-1.5">
-          {m.type === "video" ? <Video className="size-4" /> : <ImageIcon className="size-4" />}
-          {c.caption ? <WaText text={String(c.caption)} /> : <span className="text-ink-3">{m.type === "video" ? "Video" : "Fotoğraf"}</span>}
+        <span className="flex flex-col gap-1">
+          <InboundMedia kind={m.type} assetId={c.asset_id ? String(c.asset_id) : null} error={c.media_error ? String(c.media_error) : null} />
+          {c.caption ? <WaText text={String(c.caption)} /> : null}
         </span>
       );
     default:
       return <span className="text-ink-3 italic">Desteklenmeyen mesaj türü</span>;
   }
+}
+
+/** Gelen fotoğraf/video önizlemesi: dosya yetkili istekle blob olarak alınır, ayrılırken nesne URL'si bırakılır. */
+function InboundMedia({ kind, assetId, error }: { kind: string; assetId: string | null; error: string | null }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!assetId) return;
+    let created: string | null = null;
+    let cancelled = false;
+    fetchBlobUrl(`/api/v1/media/${assetId}/file`)
+      .then((u) => {
+        if (cancelled) URL.revokeObjectURL(u);
+        else {
+          created = u;
+          setUrl(u);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+      if (created) URL.revokeObjectURL(created);
+    };
+  }, [assetId]);
+
+  const Icon = kind === "video" ? Video : ImageIcon;
+  const label = kind === "video" ? "Video" : "Fotoğraf";
+  if (error) {
+    return (
+      <span className="flex items-center gap-1.5 text-[13px] text-ink-3">
+        <Icon className="size-4" />
+        {error}
+      </span>
+    );
+  }
+  if (!assetId || failed) {
+    return (
+      <span className="flex items-center gap-1.5 text-[13px] text-ink-3">
+        <Icon className="size-4" />
+        {failed ? `${label} yüklenemedi` : "Dosya alınıyor…"}
+      </span>
+    );
+  }
+  if (!url) return <span className="block h-32 w-48 animate-pulse rounded-[6px] bg-black/5" aria-label={label} />;
+  if (kind === "video") return <video src={url} controls className="max-h-64 max-w-full rounded-[6px]" />;
+  return (
+    <a href={url} target="_blank" rel="noreferrer">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={url} alt={label} className="max-h-64 max-w-full rounded-[6px] object-cover" />
+    </a>
+  );
 }
 
 /** Gelen kutusu, üye geçmişi ve simülatörde ortak mesaj balonu. */

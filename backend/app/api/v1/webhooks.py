@@ -21,6 +21,7 @@ from app.core.config import get_settings
 from app.models import WebhookEvent
 from app.services.webhook import process_payload
 from app.whatsapp.signature import verify_signature
+from app.workers.tasks import fetch_inbound_media
 
 router = APIRouter(prefix="/webhooks", tags=["WhatsApp Webhook"])
 log = logging.getLogger("app.webhook")
@@ -83,6 +84,12 @@ async def receive(request: Request, db: DB) -> dict:
     if event is not None:
         event.processed_at = datetime.now(UTC)
     await db.commit()
+    # Görev commit'ten SONRA kuyruğa alınır; yoksa mesaj henüz görünmez. Kuyruk hatası webhook'u bozmamalı.
+    for message_id in summary.media_message_ids:
+        try:
+            fetch_inbound_media.delay(str(message_id))
+        except Exception:
+            log.exception("Gelen medya görevi kuyruğa alınamadı: %s", message_id)
     return {
         "status": "ok",
         "messages": summary.messages,

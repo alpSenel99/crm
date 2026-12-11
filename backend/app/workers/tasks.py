@@ -154,3 +154,87 @@ def health_check() -> list[dict[str, Any]]:
             await redis.aclose()
 
     return _run_async(go)
+
+
+MEDIA_NOT_FOUND = "Dosya Meta'dan alınamadı (süresi dolmuş olabilir)."
+MEDIA_TEMP_FAILED = "Dosya geçici olarak alınamadı; birkaç denemeden sonra vazgeçildi."
+MEDIA_MAX_RETRIES = 3
+
+
+async def _mark_media_error(db: AsyncSession, msg: Any, text: str) -> None:
+    msg.content = {**msg.content, "media_error": text}
+
+
+async def _fetch(db: AsyncSession, message_id: uuid.UUID, client: Any = None) -> None:
+    """Gelen medyayı indirip saklar, `content["asset_id"]` yazar. Kalıcı hatada `content["media_error"]` yazılır;
+    geçici hata (`WhatsAppApiError.retryable`) çağırana fırlatılır ki görev tekrar denesin."""
+    from app.models import Message
+    from app.services.media import MediaValidationError, store_media
+    from app.whatsapp.client import get_whatsapp_client
+    from app.whatsapp.errors import WhatsAppApiError
+
+    msg = await db.get(Message, message_id)
+    if msg is None or msg.content.get("asset_id"):
+        return
+    media_id = msg.content.get("media_id")
+    if not media_id:
+        await _mark_media_error(db, msg, MEDIA_NOT_FOUND)
+        return
+    client = client or get_whatsapp_client()
+    try:
+        data, _mime = await client.download_media(str(media_id))
+    except WhatsAppApiError as e:
+        if e.retryable:
+            raise
+        await _mark_media_error(db, msg, MEDIA_NOT_FOUND)
+        return
+    try:
+        # Türü Meta'nın bildirdiği mime değil dosyanın baytları belirler (store_media ilk baytlara bakar)
+        asset, _info = await store_media(
+            db,
+            client,
+            data,
+            f"{msg.type.value}-{str(media_id)[:16]}",
+            created_by=None,
+            for_template_example=False,
+            upload_to_meta=False,
+        )
+    except MediaValidationError as e:
+        await _mark_media_error(db, msg, str(e))
+        return
+    msg.content = {k: v for k, v in msg.content.items() if k != "media_error"} | {"asset_id": str(asset.id)}
+
+
+@celery_app.task(
+    name="media.fetch_inbound", bind=True, acks_late=True, ignore_result=True, max_retries=MEDIA_MAX_RETRIES
+)
+def fetch_inbound_media(self, message_id: str) -> None:
+    from app.models import Message
+    from app.whatsapp.errors import WhatsAppApiError
+
+    mid = uuid.UUID(message_id)
+
+    async def go(maker: async_sessionmaker[AsyncSession]) -> WhatsAppApiError | None:
+        client, http = _make_client()
+        try:
+            async with maker() as db:
+                try:
+                    await _fetch(db, mid, client)
+                except WhatsAppApiError as e:
+                    if self.request.retries < MEDIA_MAX_RETRIES:
+                        return e
+                    msg = await db.get(Message, mid)
+                    if msg is not None:
+                        await _mark_media_error(db, msg, MEDIA_TEMP_FAILED)
+                    await db.commit()
+                    return None
+                await db.commit()
+                return None
+        finally:
+            if http is not None:
+                await http.aclose()
+
+    err = _run_async(go)
+    if err is not None:
+        # Üstel bekleme: 30 sn, 60 sn, 120 sn
+        raise self.retry(exc=err, countdown=30 * 2**self.request.retries)
