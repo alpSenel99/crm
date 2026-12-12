@@ -51,6 +51,23 @@ class WhatsAppStatusOut(BaseModel):
     checked_at: datetime
 
 
+class AiStatusOut(BaseModel):
+    provider: Literal["mock", "anthropic"]  # .env'deki AI_PROVIDER
+    active: Literal["mock", "anthropic"]  # fiilen kullanılan; anahtar yoksa sahte
+    key_set: bool  # anahtarın kendisi hiçbir zaman dönmez
+    model: str
+    month_spend_usd: float
+    monthly_budget_usd: float
+    auto_reply: bool
+    real_line: bool
+    checked_at: datetime
+
+
+class AiTestOut(BaseModel):
+    ok: bool
+    message: str
+
+
 class HealthCheckOut(BaseModel):
     key: str
     label: str

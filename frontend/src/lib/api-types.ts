@@ -1605,6 +1605,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/ai-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Yapay zekâ (Claude) bağlantı durumu */
+        get: operations["ai_status_api_v1_system_ai_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/ai-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Yapay zekâya küçük bir deneme isteği gönder
+         * @description Claude'a çok kısa bir istek gönderir; maliyeti aylık harcamaya yazılır. Sahte sağlayıcıda istek atılmaz.
+         */
+        post: operations["ai_test_api_v1_system_ai_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1634,6 +1671,43 @@ export interface components {
             context: {
                 [key: string]: unknown;
             };
+        };
+        /** AiStatusOut */
+        AiStatusOut: {
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "mock" | "anthropic";
+            /**
+             * Active
+             * @enum {string}
+             */
+            active: "mock" | "anthropic";
+            /** Key Set */
+            key_set: boolean;
+            /** Model */
+            model: string;
+            /** Month Spend Usd */
+            month_spend_usd: number;
+            /** Monthly Budget Usd */
+            monthly_budget_usd: number;
+            /** Auto Reply */
+            auto_reply: boolean;
+            /** Real Line */
+            real_line: boolean;
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+        };
+        /** AiTestOut */
+        AiTestOut: {
+            /** Ok */
+            ok: boolean;
+            /** Message */
+            message: string;
         };
         /** AssignIn */
         AssignIn: {
@@ -7092,6 +7166,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthOut"];
+                };
+            };
+        };
+    };
+    ai_status_api_v1_system_ai_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiStatusOut"];
+                };
+            };
+        };
+    };
+    ai_test_api_v1_system_ai_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiTestOut"];
                 };
             };
         };

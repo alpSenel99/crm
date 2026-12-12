@@ -96,3 +96,66 @@ async def test_status_endpoint_super_only(client, ctx):
     assert body["webhook_path"] == "/api/v1/webhooks/whatsapp"
     assert {c["key"] for c in body["config"]} >= {"WHATSAPP_ACCESS_TOKEN", "WHATSAPP_VERIFY_TOKEN"}
     assert "received_24h" in body["webhook"]
+
+
+# ------------------------------------------------------------------ yapay zekâ bağlantısı
+async def test_ai_status_super_only_and_never_leaks_key(client, ctx, monkeypatch):
+    tk = ctx["tokens"]
+    assert (await client.get("/api/v1/system/ai-status", headers=auth(tk["ilce_kad"]))).status_code == 403
+    monkeypatch.setattr(get_settings(), "anthropic_api_key", "sk-ant-gizli-deger")
+    r = await client.get("/api/v1/system/ai-status", headers=auth(tk["super"]))
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert "sk-ant-gizli-deger" not in r.text
+    assert body["key_set"] is True
+    assert body["provider"] == "mock" and body["active"] == "mock"
+    assert body["monthly_budget_usd"] == get_settings().ai_monthly_budget_usd
+    assert "month_spend_usd" in body and "auto_reply" in body and body["real_line"] is False
+
+
+async def test_ai_test_with_mock_does_not_pretend(client, ctx, mock_ai):
+    tk = ctx["tokens"]
+    assert (await client.post("/api/v1/system/ai-test", headers=auth(tk["ilce_kad"]))).status_code == 403
+    r = await client.post("/api/v1/system/ai-test", headers=auth(tk["super"]))
+    assert r.status_code == 200, r.text
+    assert r.json()["ok"] is False
+    assert "sahte" in r.json()["message"].lower()
+    assert mock_ai.calls == []
+
+
+async def test_ai_test_calls_real_provider_and_records_usage(client, ctx, db):
+    from app.ai import AiResult, set_ai_provider
+    from app.ai.usage import month_spend
+
+    class FakeReal:
+        calls = 0
+
+        async def complete_json(self, *, system, user, schema):
+            FakeReal.calls += 1
+            return AiResult(data={"ok": True}, input_tokens=20, output_tokens=5)
+
+    set_ai_provider(FakeReal())
+    try:
+        before = await month_spend(db)
+        r = await client.post("/api/v1/system/ai-test", headers=auth(ctx["tokens"]["super"]))
+    finally:
+        set_ai_provider(None)
+    assert r.status_code == 200, r.text
+    assert r.json()["ok"] is True and FakeReal.calls == 1
+    assert await month_spend(db) > before
+
+
+async def test_ai_test_reports_provider_error(client, ctx):
+    from app.ai import AiError, set_ai_provider
+
+    class Broken:
+        async def complete_json(self, *, system, user, schema):
+            raise AiError("Yapay zekâ servisi hata döndü (HTTP 401).")
+
+    set_ai_provider(Broken())
+    try:
+        r = await client.post("/api/v1/system/ai-test", headers=auth(ctx["tokens"]["super"]))
+    finally:
+        set_ai_provider(None)
+    assert r.status_code == 200
+    assert r.json()["ok"] is False and "401" in r.json()["message"]
